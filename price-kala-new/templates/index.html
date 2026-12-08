@@ -14,8 +14,16 @@
         button { width: 100%; padding: 14px; background: #3b82f6; color: white; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: background 0.2s; }
         button:hover { background: #2563eb; }
         button:disabled { background: #9ca3af; cursor: not-allowed; }
+        
         .result-box { margin-top: 20px; padding: 20px; border-radius: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; text-align: center; display: none; }
-        .result-box .price { font-size: 1.8rem; font-weight: bold; color: #166534; direction: ltr; margin: 8px 0; }
+        .price-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dashed #bbf7d0; }
+        .price-row:last-child { border-bottom: none; }
+        .price-label { font-size: 0.9rem; color: #166534; font-weight: bold; }
+        .price-value { font-size: 1.2rem; font-weight: bold; color: #166534; direction: ltr; }
+        
+        .original-price { text-decoration: line-through; color: #ef4444 !important; font-size: 1rem !important; }
+        .discounted-price { color: #166534 !important; font-size: 1.4rem !important; }
+
         .error-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 15px; border-radius: 10px; margin-top: 20px; display: none; font-size: 0.9rem; }
         .loading { text-align: center; color: #6b7280; margin-top: 20px; display: none; font-size: 0.9rem; }
     </style>
@@ -31,9 +39,16 @@
         <div id="loading" class="loading">در حال دریافت اطلاعات... ⏳</div>
         
         <div id="resultBox" class="result-box">
-            <div style="color: #166534; font-weight: bold;">قیمت محصول:</div>
-            <div class="price" id="priceDisplay">0</div>
-            <div style="font-size: 0.8rem; color: #6b7280;">تومان</div>
+            <div class="price-row" id="oldPriceRow" style="display: none;">
+                <span class="price-label">قیمت قبلی:</span>
+                <span class="price-value original-price" id="oldPriceDisplay">0</span>
+            </div>
+            
+            <div class="price-row">
+                <span class="price-label" id="currentLabel">قیمت نهایی:</span>
+                <span class="price-value discounted-price" id="currentPriceDisplay">0</span>
+            </div>
+            <div style="font-size: 0.8rem; color: #6b7280; margin-top: 8px;">تومان</div>
         </div>
         
         <div id="errorBox" class="error-box"></div>
@@ -46,7 +61,10 @@
             const loading = document.getElementById('loading');
             const resultBox = document.getElementById('resultBox');
             const errorBox = document.getElementById('errorBox');
-            const priceDisplay = document.getElementById('priceDisplay');
+            const oldPriceRow = document.getElementById('oldPriceRow');
+            const oldPriceDisplay = document.getElementById('oldPriceDisplay');
+            const currentPriceDisplay = document.getElementById('currentPriceDisplay');
+            const currentLabel = document.getElementById('currentLabel');
 
             if (!urlInput) { alert('لطفاً لینک محصول را وارد کنید.'); return; }
 
@@ -68,8 +86,26 @@
                     throw new Error(data.error || 'خطای ناشناخته');
                 }
 
-                priceDisplay.textContent = data.price.toLocaleString('fa-IR');
-                resultBox.style.display = 'block';
+                // --- بخش اصلاح شده ---
+                // بررسی وجود داده‌ها و استفاده از نام‌های جدید
+                if (data.current_price !== undefined && data.current_price !== null) {
+                    
+                    // اگر قیمت قبلی وجود داشت (تخفیف دارد)
+                    if (data.old_price !== undefined && data.old_price !== null) {
+                        oldPriceRow.style.display = 'flex';
+                        oldPriceDisplay.textContent = data.old_price.toLocaleString('fa-IR');
+                        currentPriceDisplay.textContent = data.current_price.toLocaleString('fa-IR');
+                        currentLabel.textContent = "قیمت با تخفیف:";
+                    } else {
+                        // اگر تخفیف نداشت
+                        oldPriceRow.style.display = 'none';
+                        currentPriceDisplay.textContent = data.current_price.toLocaleString('fa-IR');
+                        currentLabel.textContent = "قیمت محصول:";
+                    }
+                    resultBox.style.display = 'block';
+                } else {
+                    throw new Error('داده‌های قیمت از سرور دریافت نشد.');
+                }
 
             } catch (error) {
                 errorBox.textContent = 'خطا: ' + error.message;
