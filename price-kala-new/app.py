@@ -25,30 +25,31 @@ def get_price():
         
         soup = BeautifulSoup(response.text, 'html.parser')
         
-        # --- روش اول و اصلی: خواندن از متا تگ product_price ---
-        meta_price = soup.find('meta', attrs={'name': 'product_price'})
-        
-        if meta_price and meta_price.get('content'):
-            price_text = meta_price.get('content')
-            # اطمینان از اینکه فقط عدد است
-            digits = re.sub(r'[^\d]', '', price_text)
-            if digits:
-                return jsonify({'price': int(digits), 'url': url})
+        current_price = None
+        old_price = None
 
-        # --- روش دوم: جستجوی کلاس‌های استاندارد ووکامرس (به عنوان پشتیبان) ---
-        price_element = soup.select_one('.price ins .woocommerce-Price-amount bdi') or \
-                        soup.select_one('.price .woocommerce-Price-amount bdi') or \
-                        soup.select_one('.summary .price')
-        
-        if price_element:
-            price_text = price_element.text
-            # تبدیل اعداد فارسی به انگلیسی
-            price_text = price_text.replace('۰', '0').replace('۱', '1').replace('۲', '2').replace('۳', '3').replace('۴', '4').replace('۵', '5').replace('۶', '6').replace('۷', '7').replace('۸', '8').replace('۹', '9')
-            digits = re.sub(r'[^\d]', '', price_text)
+        # خواندن قیمت نهایی از متا تگ product_price
+        meta_current = soup.find('meta', attrs={'name': 'product_price'})
+        if meta_current and meta_current.get('content'):
+            digits = re.sub(r'[^\d]', '', meta_current.get('content'))
             if digits:
-                return jsonify({'price': int(digits), 'url': url})
+                current_price = int(digits)
 
-        return jsonify({'error': 'قیمت در صفحه پیدا نشد. لطفاً لینک را بررسی کنید.'}), 404
+        # خواندن قیمت قبلی از متا تگ product_old_price (اگر وجود داشت یعنی تخفیف دارد)
+        meta_old = soup.find('meta', attrs={'name': 'product_old_price'})
+        if meta_old and meta_old.get('content'):
+            digits = re.sub(r'[^\d]', '', meta_old.get('content'))
+            if digits:
+                old_price = int(digits)
+
+        if not current_price:
+            return jsonify({'error': 'قیمت در صفحه پیدا نشد. لطفاً لینک را بررسی کنید.'}), 404
+
+        return jsonify({
+            'current_price': current_price,
+            'old_price': old_price,
+            'url': url
+        })
 
     except requests.exceptions.RequestException as e:
         return jsonify({'error': 'خطا در ارتباط با سایت مقصد. لطفاً لینک را بررسی کنید.'}), 500
