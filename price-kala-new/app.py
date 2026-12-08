@@ -79,56 +79,37 @@ def extract_kala0098(url):
         return {'error': str(e)}
 
 def extract_basalam(url):
-    # روش اول: استفاده از API (اگر توکن وجود داشته باشد)
-    if BASALAM_TOKEN:
-        match = re.search(r'/(?:p|product)/(\d+)', url)
-        if match:
-            product_id = int(match.group(1))
-            try:
-                from basalam_sdk import BasalamClient, PersonalToken
-                auth = PersonalToken(token=BASALAM_TOKEN, refresh_token=BASALAM_TOKEN)
-                client = BasalamClient(auth=auth)
-                product = asyncio.run(client.get_product(product_id))
-                
-                price_toman = int(product.get('price', 0) / 10)
-                old_price_rial = product.get('primaryPrice', 0)
-                old_price_toman = int(old_price_rial / 10) if old_price_rial and old_price_rial != product.get('price') else None
-                return {'current_price': price_toman, 'old_price': old_price_toman}
-            except Exception:
-                pass # اگر API خطا داد، می‌رویم سراغ روش دوم
-
-    # روش دوم: اسکرپینگ صفحه وب (بدون نیاز به توکن)
     try:
         headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
         response = requests.get(url, headers=headers, timeout=15)
         response.raise_for_status()
-        soup = BeautifulSoup(response.text, 'html.parser')
-        
-        # جستجوی قیمت در متا تگ (ساختار باسلام معمولاً قیمت را در JSON-LD یا متا دارد)
-        # این یک روش عمومی است که برای بیشتر صفحات باسلام کار می‌کند
-        current_price = None
-        old_price = None
+        html_text = response.text
 
-        # جستجوی متن‌هایی که شبیه قیمت هستند (اعداد با کاما)
-        # باسلام قیمت را در تگ‌های خاصی نمایش می‌دهد
-        price_tags = soup.find_all(string=re.compile(r'[\d,]{4,}'))
-        prices = []
-        for tag in price_tags:
-            clean = tag.strip().replace(',', '')
-            if clean.isdigit():
-                prices.append(int(clean))
-        
-        if prices:
-            # بزرگترین عدد را به عنوان قیمت اصلی و کوچکترین را به عنوان قیمت نهایی در نظر می‌گیریم
-            prices.sort()
-            current_price = prices[0] # ارزان‌ترین (تخفیف خورده)
-            if len(prices) > 1 and prices[-1] != prices[0]:
-                old_price = prices[-1] # گران‌ترین (قیمت قبلی)
+        # --- روش جدید: جستجوی مستقیم الگوی JSON در متن HTML ---
+        # الگوی "price":12345678 و "primaryPrice":12345678
 
-        if not current_price:
+        current_price_rial = None
+        old_price_rial = None
+
+        # جستجوی قیمت نهایی
+        price_match = re.search(r'"price"\s*:\s*(\d+)', html_text)
+        if price_match:
+            current_price_rial = int(price_match.group(1))
+
+        # جستجوی قیمت قبلی
+        primary_price_match = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
+        if primary_price_match:
+            old_price_rial = int(primary_price_match.group(1))
+
+        if not current_price_rial:
             return {'error': 'قیمت در صفحه باسلام پیدا نشد.'}
 
-        return {'current_price': current_price, 'old_price': old_price}
+        # تبدیل ریال به تومان
+        current_price_toman = int(current_price_rial / 10)
+        old_price_toman = int(old_price_rial / 10) if old_price_rial and old_price_rial != current_price_rial else None
+
+        return {'current_price': current_price_toman, 'old_price': old_price_toman}
+
     except Exception as e:
         return {'error': str(e)}
 
