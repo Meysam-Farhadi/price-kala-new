@@ -3,113 +3,97 @@ import requests
 from bs4 import BeautifulSoup
 import re
 import os
-import asyncio
 
 app = Flask(__name__)
-
-BASALAM_TOKEN = os.environ.get('BASALAM_TOKEN')
+SHEET_URL = os.environ.get('SHEET_URL')
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-@app.route('/compare', methods=['POST'])
-def compare_prices():
-    data = request.json
-    url1 = data.get('url1')
-    url2 = data.get('url2')
+@app.route('/get-products', methods=['GET'])
+def get_products():
+    if not SHEET_URL: return jsonify({'error': 'لینک شیت تنظیم نشده'}), 500
+    try:
+        response = requests.get(SHEET_URL)
+        data = response.json()
+        products = data[1:] if len(data) > 1 else []
+        # اضافه کردن شماره ردیف به هر محصول برای ویرایش
+        for i, p in enumerate(products):
+            p.append(i) 
+        return jsonify({'products': products})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
-    if not url1 or not url2:
-        return jsonify({'error': 'لطفاً هر دو لینک را وارد کنید.'}), 400
+@app.route('/add-product', methods=['POST'])
+def add_product():
+    data = request.json
+    try:
+        payload = {'action': 'add', 'site1': data['url1'], 'site2': data['url2'], 'name': data.get('name', '')}
+        requests.post(SHEET_URL, json=payload)
+        return jsonify({'status': 'ok'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/compare-one', methods=['POST'])
+def compare_one():
+    data = request.json
+    url1 = data['url1']
+    url2 = data['url2']
+    row_index = data['rowIndex']
 
     try:
         res1 = extract_kala0098(url1)
         res2 = extract_basalam(url2)
 
-        if 'error' in res1:
-            return jsonify({'error': f'خطا در سایت اول (کالا ۹۸): {res1["error"]}'}), 500
-        if 'error' in res2:
-            return jsonify({'error': f'خطا در سایت دوم (باسلام): {res2["error"]}'}), 500
+        cheaper = "نامشخص"
+        if 'error' not in res1 and 'error' not in res2:
+            if res1['current_price'] < res2['current_price']: cheaper = "کالا ۹۸"
+            elif res2['current_price'] < res1['current_price']: cheaper = "باسلام"
+            else: cheaper = "برابر"
 
-        cheaper_final = 'equal'
-        if res1['current_price'] < res2['current_price']: cheaper_final = 'site1'
-        elif res2['current_price'] < res1['current_price']: cheaper_final = 'site2'
+        # ذخیره در شیت
+        payload = {
+            'action': 'update',
+            'rowIndex': row_index,
+            'price1_current': res1.get('current_price', 0),
+            'price1_old': res1.get('old_price', ''),
+            'price2_current': res2.get('current_price', 0),
+            'price2_old': res2.get('old_price', ''),
+            'cheaper': cheaper
+        }
+        requests.post(SHEET_URL, json=payload)
 
-        cheaper_original = None
-        if res1['old_price'] and res2['old_price']:
-            if res1['old_price'] < res2['old_price']: cheaper_original = 'site1'
-            elif res2['old_price'] < res1['old_price']: cheaper_original = 'site2'
-            else: cheaper_original = 'equal'
-
-        return jsonify({
-            'site1': res1,
-            'site2': res2,
-            'cheaper_final': cheaper_final,
-            'cheaper_original': cheaper_original
-        })
-
+        return jsonify({'site1': res1, 'site2': res2, 'cheaper': cheaper})
     except Exception as e:
-        return jsonify({'error': f'خطای داخلی سرور: {str(e)}'}), 500
+        return jsonify({'error': str(e)}), 500
 
+# --- توابع استخراج قیمت (همان کدهای قبلی) ---
 def extract_kala0098(url):
     try:
-        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
-        response = requests.get(url, headers=headers, timeout=15)
-        response.raise_for_status()
+        headers = {'User-Agent': 'Mozilla/5.0'}
+        response = requests.get(url, headers=headers, timeout=10)
         soup = BeautifulSoup(response.text, 'html.parser')
-        
-        current_price = None
-        old_price = None
-
-        meta_current = soup.find('meta', attrs={'name': 'product_price'})
-        if meta_current and meta_current.get('content'):
-            digits = re.sub(r'[^\d]', '', meta_current.get('content'))
-            if digits: current_price = int(digits)
-
-        meta_old = soup.find('meta', attrs={'name': 'product_old_price'})
-        if meta_old and meta_old.get('content'):
-            digits = re.sub(r'[^\d]', '', meta_old.get('content'))
-            if digits: old_price = int(digits)
-
-        if not current_price:
-            return {'error': 'قیمت پیدا نشد.'}
-        
-        return {'current_price': current_price, 'old_price': old_price}
+        current = soup.find('meta', attrs={'name': 'product_price'})
+        old = soup.find('meta', attrs={'name': 'product_old_price'})
+        cp = int(re.sub(r'[^\d]', '', current.get('content'))) if current else None
+        op = int(re.sub(r'[^\d]', '', old.get('content'))) if old else None
+        if not cp: return {'error': 'قیمت پیدا نشد'}
+        return {'current_price': cp, 'old_price': op}
     except Exception as e:
         return {'error': str(e)}
 
 def extract_basalam(url):
     try:
-        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
-        response = requests.get(url, headers=headers, timeout=15)
-        response.raise_for_status()
+        headers = {'User-Agent': 'Mozilla/5.0'}
+        response = requests.get(url, headers=headers, timeout=10)
         html_text = response.text
-
-        # --- روش جدید: جستجوی مستقیم الگوی JSON در متن HTML ---
-        # الگوی "price":12345678 و "primaryPrice":12345678
-
-        current_price_rial = None
-        old_price_rial = None
-
-        # جستجوی قیمت نهایی
-        price_match = re.search(r'"price"\s*:\s*(\d+)', html_text)
-        if price_match:
-            current_price_rial = int(price_match.group(1))
-
-        # جستجوی قیمت قبلی
-        primary_price_match = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
-        if primary_price_match:
-            old_price_rial = int(primary_price_match.group(1))
-
-        if not current_price_rial:
-            return {'error': 'قیمت در صفحه باسلام پیدا نشد.'}
-
-        # تبدیل ریال به تومان
-        current_price_toman = int(current_price_rial / 10)
-        old_price_toman = int(old_price_rial / 10) if old_price_rial and old_price_rial != current_price_rial else None
-
-        return {'current_price': current_price_toman, 'old_price': old_price_toman}
-
+        current = re.search(r'"price"\s*:\s*(\d+)', html_text)
+        old = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
+        cp = int(int(current.group(1)) / 10) if current else None
+        op = int(int(old.group(1)) / 10) if old else None
+        if not cp: return {'error': 'قیمت پیدا نشد'}
+        return {'current_price': cp, 'old_price': op}
     except Exception as e:
         return {'error': str(e)}
 
