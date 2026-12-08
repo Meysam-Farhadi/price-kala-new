@@ -35,16 +35,18 @@ def get_price():
             if digits:
                 current_price = int(digits)
 
-        # خواندن قیمت قبلی از متا تگ product_old_price (اگر وجود داشت یعنی تخفیف دارد)
+        # خواندن قیمت قبلی از متا تگ product_old_price
         meta_old = soup.find('meta', attrs={'name': 'product_old_price'})
         if meta_old and meta_old.get('content'):
             digits = re.sub(r'[^\d]', '', meta_old.get('content'))
             if digits:
                 old_price = int(digits)
 
+        # اگر قیمت نهایی پیدا نشد، خطا بده
         if not current_price:
             return jsonify({'error': 'قیمت در صفحه پیدا نشد. لطفاً لینک را بررسی کنید.'}), 404
 
+        # برگرداندن داده‌ها با نام‌های هماهنگ با جاوااسکریپت
         return jsonify({
             'current_price': current_price,
             'old_price': old_price,
