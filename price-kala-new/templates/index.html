@@ -3,81 +3,105 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>استخراج قیمت کالا ۰۰۹۸</title>
+    <title>مقایسه قیمت کالا ۹۸ و باسلام</title>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; display: flex; justify-content: center; min-height: 100vh; align-items: center; }
-        .container { background: white; padding: 24px; border-radius: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; display: flex; justify-content: center; min-height: 100vh; }
+        .container { background: white; padding: 24px; border-radius: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 600px; }
         h1 { text-align: center; color: #1f2937; font-size: 1.2rem; margin-bottom: 20px; }
-        label { display: block; margin-bottom: 8px; font-weight: bold; color: #4b5563; font-size: 0.9rem; }
-        input[type="text"] { width: 100%; padding: 14px; border: 1.5px solid #d1d5db; border-radius: 10px; box-sizing: border-box; direction: ltr; text-align: left; margin-bottom: 12px; font-size: 0.9rem; outline: none; transition: border 0.2s; }
-        input[type="text"]:focus { border-color: #3b82f6; }
-        button { width: 100%; padding: 14px; background: #3b82f6; color: white; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: background 0.2s; }
-        button:hover { background: #2563eb; }
-        button:disabled { background: #9ca3af; cursor: not-allowed; }
         
-        .result-box { margin-top: 20px; padding: 20px; border-radius: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; text-align: center; display: none; }
-        .price-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dashed #bbf7d0; }
-        .price-row:last-child { border-bottom: none; }
-        .price-label { font-size: 0.9rem; color: #166534; font-weight: bold; }
-        .price-value { font-size: 1.2rem; font-weight: bold; color: #166534; direction: ltr; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #4b5563; font-size: 0.9rem; }
+        input[type="text"] { width: 100%; padding: 12px; border: 1.5px solid #d1d5db; border-radius: 10px; box-sizing: border-box; direction: ltr; text-align: left; font-size: 0.9rem; }
+        input[type="text"]:focus { border-color: #3b82f6; outline: none; }
         
-        .original-price { text-decoration: line-through; color: #ef4444 !important; font-size: 1rem !important; }
-        .discounted-price { color: #166534 !important; font-size: 1.4rem !important; }
-
-        .error-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 15px; border-radius: 10px; margin-top: 20px; display: none; font-size: 0.9rem; }
-        .loading { text-align: center; color: #6b7280; margin-top: 20px; display: none; font-size: 0.9rem; }
+        button { width: 100%; padding: 14px; background: #3b82f6; color: white; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        button:disabled { background: #9ca3af; }
+        
+        .results-container { display: none; margin-top: 24px; border-top: 1px solid #e5e7eb; padding-top: 20px; }
+        .site-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
+        .site-title { font-weight: bold; color: #1f2937; margin-bottom: 12px; text-align: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
+        
+        .price-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.95rem; }
+        .price-label { color: #6b7280; }
+        .price-value { font-weight: bold; direction: ltr; }
+        
+        .original-price { text-decoration: line-through; color: #ef4444; }
+        .final-price { color: #166534; font-size: 1.1rem; }
+        
+        .cheaper-badge { background: #10b981; color: white; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; margin-right: 5px; }
+        
+        .error-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 15px; border-radius: 10px; margin-top: 20px; display: none; text-align: center; }
+        .loading { text-align: center; color: #6b7280; margin-top: 20px; display: none; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>💰 استخراج قیمت از کالا ۰۰۹۸</h1>
+        <h1>⚖️ مقایسه قیمت کالا ۹۸ و باسلام</h1>
         
-        <label>لینک محصول را وارد کنید:</label>
-        <input type="text" id="urlInput" placeholder="https://kala0098.com/product/..." dir="ltr">
-        <button id="fetchBtn" onclick="fetchPrice()">دریافت قیمت</button>
-
-        <div id="loading" class="loading">در حال دریافت اطلاعات... ⏳</div>
-        
-        <div id="resultBox" class="result-box">
-            <div class="price-row" id="oldPriceRow" style="display: none;">
-                <span class="price-label">قیمت قبلی:</span>
-                <span class="price-value original-price" id="oldPriceDisplay">0</span>
-            </div>
-            
-            <div class="price-row">
-                <span class="price-label" id="currentLabel">قیمت نهایی:</span>
-                <span class="price-value discounted-price" id="currentPriceDisplay">0</span>
-            </div>
-            <div style="font-size: 0.8rem; color: #6b7280; margin-top: 8px;">تومان</div>
+        <div class="input-group">
+            <label>لینک سایت اول (کالا ۹۸):</label>
+            <input type="text" id="url1" placeholder="https://kala0098.com/product/..." dir="ltr">
+        </div>
+        <div class="input-group">
+            <label>لینک سایت دوم (باسلام):</label>
+            <input type="text" id="url2" placeholder="https://basalam.com/.../product/..." dir="ltr">
         </div>
         
+        <button id="compareBtn" onclick="comparePrices()">مقایسه قیمت‌ها</button>
+
+        <div id="loading" class="loading">در حال دریافت و مقایسه اطلاعات... ⏳</div>
         <div id="errorBox" class="error-box"></div>
+
+        <div id="resultsContainer" class="results-container">
+            <!-- کارت سایت اول -->
+            <div class="site-card" id="card1">
+                <div class="site-title">کالا ۹۸</div>
+                <div class="price-row">
+                    <span class="price-label">قیمت اصلی:</span>
+                    <span class="price-value original-price" id="site1_old">-</span>
+                </div>
+                <div class="price-row">
+                    <span class="price-label">قیمت نهایی:</span>
+                    <span class="price-value final-price" id="site1_current">-</span>
+                </div>
+            </div>
+
+            <!-- کارت سایت دوم -->
+            <div class="site-card" id="card2">
+                <div class="site-title">باسلام</div>
+                <div class="price-row">
+                    <span class="price-label">قیمت اصلی:</span>
+                    <span class="price-value original-price" id="site2_old">-</span>
+                </div>
+                <div class="price-row">
+                    <span class="price-label">قیمت نهایی:</span>
+                    <span class="price-value final-price" id="site2_current">-</span>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
-        async function fetchPrice() {
-            const urlInput = document.getElementById('urlInput').value.trim();
-            const fetchBtn = document.getElementById('fetchBtn');
+        async function comparePrices() {
+            const url1 = document.getElementById('url1').value.trim();
+            const url2 = document.getElementById('url2').value.trim();
+            const compareBtn = document.getElementById('compareBtn');
             const loading = document.getElementById('loading');
-            const resultBox = document.getElementById('resultBox');
             const errorBox = document.getElementById('errorBox');
-            const oldPriceRow = document.getElementById('oldPriceRow');
-            const oldPriceDisplay = document.getElementById('oldPriceDisplay');
-            const currentPriceDisplay = document.getElementById('currentPriceDisplay');
-            const currentLabel = document.getElementById('currentLabel');
+            const resultsContainer = document.getElementById('resultsContainer');
 
-            if (!urlInput) { alert('لطفاً لینک محصول را وارد کنید.'); return; }
+            if (!url1 || !url2) { alert('لطفاً هر دو لینک را وارد کنید.'); return; }
 
-            fetchBtn.disabled = true;
+            compareBtn.disabled = true;
             loading.style.display = 'block';
-            resultBox.style.display = 'none';
             errorBox.style.display = 'none';
+            resultsContainer.style.display = 'none';
 
             try {
-                const response = await fetch('/get-price', {
+                const response = await fetch('/compare', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ url: urlInput })
+                    body: JSON.stringify({ url1: url1, url2: url2 })
                 });
 
                 const data = await response.json();
@@ -86,32 +110,39 @@
                     throw new Error(data.error || 'خطای ناشناخته');
                 }
 
-                // --- بخش اصلاح شده ---
-                // بررسی وجود داده‌ها و استفاده از نام‌های جدید
-                if (data.current_price !== undefined && data.current_price !== null) {
-                    
-                    // اگر قیمت قبلی وجود داشت (تخفیف دارد)
-                    if (data.old_price !== undefined && data.old_price !== null) {
-                        oldPriceRow.style.display = 'flex';
-                        oldPriceDisplay.textContent = data.old_price.toLocaleString('fa-IR');
-                        currentPriceDisplay.textContent = data.current_price.toLocaleString('fa-IR');
-                        currentLabel.textContent = "قیمت با تخفیف:";
-                    } else {
-                        // اگر تخفیف نداشت
-                        oldPriceRow.style.display = 'none';
-                        currentPriceDisplay.textContent = data.current_price.toLocaleString('fa-IR');
-                        currentLabel.textContent = "قیمت محصول:";
-                    }
-                    resultBox.style.display = 'block';
-                } else {
-                    throw new Error('داده‌های قیمت از سرور دریافت نشد.');
+                // نمایش قیمت‌های سایت اول
+                document.getElementById('site1_old').textContent = data.site1.old_price ? data.site1.old_price.toLocaleString('fa-IR') + ' تومان' : '-';
+                document.getElementById('site1_current').textContent = data.site1.current_price.toLocaleString('fa-IR') + ' تومان';
+
+                // نمایش قیمت‌های سایت دوم
+                document.getElementById('site2_old').textContent = data.site2.old_price ? data.site2.old_price.toLocaleString('fa-IR') + ' تومان' : '-';
+                document.getElementById('site2_current').textContent = data.site2.current_price.toLocaleString('fa-IR') + ' تومان';
+
+                // اعمال نشان ارزان‌تر
+                // پاک کردن نشان‌های قبلی
+                document.querySelectorAll('.cheaper-badge').forEach(el => el.remove());
+
+                // مقایسه قیمت نهایی
+                if (data.cheaper_final === 'site1') {
+                    document.getElementById('site1_current').insertAdjacentHTML('beforebegin', '<span class="cheaper-badge">ارزان‌تر</span>');
+                } else if (data.cheaper_final === 'site2') {
+                    document.getElementById('site2_current').insertAdjacentHTML('beforebegin', '<span class="cheaper-badge">ارزان‌تر</span>');
                 }
+
+                // مقایسه قیمت اصلی (اگر هر دو داشتند)
+                if (data.cheaper_original === 'site1') {
+                    document.getElementById('site1_old').insertAdjacentHTML('beforebegin', '<span class="cheaper-badge">ارزان‌تر</span>');
+                } else if (data.cheaper_original === 'site2') {
+                    document.getElementById('site2_old').insertAdjacentHTML('beforebegin', '<span class="cheaper-badge">ارزان‌تر</span>');
+                }
+
+                resultsContainer.style.display = 'block';
 
             } catch (error) {
                 errorBox.textContent = 'خطا: ' + error.message;
                 errorBox.style.display = 'block';
             } finally {
-                fetchBtn.disabled = false;
+                compareBtn.disabled = false;
                 loading.style.display = 'none';
             }
         }
