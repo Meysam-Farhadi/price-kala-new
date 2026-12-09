@@ -18,9 +18,8 @@ def get_products():
         response = requests.get(SHEET_URL)
         data = response.json()
         products = data[1:] if len(data) > 1 else []
-        # اضافه کردن شماره ردیف به هر محصول برای ویرایش
         for i, p in enumerate(products):
-            p.append(i) 
+            p.append(i) # اضافه کردن شماره ردیف
         return jsonify({'products': products})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -56,9 +55,9 @@ def compare_one():
         payload = {
             'action': 'update',
             'rowIndex': row_index,
-            'price1_current': res1.get('current_price', 0),
+            'price1_current': res1.get('current_price', ''),
             'price1_old': res1.get('old_price', ''),
-            'price2_current': res2.get('current_price', 0),
+            'price2_current': res2.get('current_price', ''),
             'price2_old': res2.get('old_price', ''),
             'cheaper': cheaper
         }
@@ -74,10 +73,13 @@ def extract_kala0098(url):
         response = requests.get(url, headers=headers, timeout=15)
         response.raise_for_status()
         soup = BeautifulSoup(response.text, 'html.parser')
+        
         current = soup.find('meta', attrs={'name': 'product_price'})
         old = soup.find('meta', attrs={'name': 'product_old_price'})
+        
         cp = int(re.sub(r'[^\d]', '', current.get('content'))) if current and current.get('content') else None
         op = int(re.sub(r'[^\d]', '', old.get('content'))) if old and old.get('content') else None
+        
         if not cp: return {'error': 'قیمت پیدا نشد'}
         return {'current_price': cp, 'old_price': op}
     except Exception as e:
@@ -89,10 +91,13 @@ def extract_basalam(url):
         response = requests.get(url, headers=headers, timeout=15)
         response.raise_for_status()
         html_text = response.text
+        
         current = re.search(r'"price"\s*:\s*(\d+)', html_text)
         old = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
+        
         cp = int(int(current.group(1)) / 10) if current else None
         op = int(int(old.group(1)) / 10) if old else None
+        
         if not cp: return {'error': 'قیمت پیدا نشد'}
         return {'current_price': cp, 'old_price': op}
     except Exception as e:
