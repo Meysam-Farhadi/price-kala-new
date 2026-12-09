@@ -68,16 +68,16 @@ def compare_one():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-# --- توابع استخراج قیمت (همان کدهای قبلی) ---
 def extract_kala0098(url):
     try:
-        headers = {'User-Agent': 'Mozilla/5.0'}
-        response = requests.get(url, headers=headers, timeout=10)
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+        response = requests.get(url, headers=headers, timeout=15)
+        response.raise_for_status()
         soup = BeautifulSoup(response.text, 'html.parser')
         current = soup.find('meta', attrs={'name': 'product_price'})
         old = soup.find('meta', attrs={'name': 'product_old_price'})
-        cp = int(re.sub(r'[^\d]', '', current.get('content'))) if current else None
-        op = int(re.sub(r'[^\d]', '', old.get('content'))) if old else None
+        cp = int(re.sub(r'[^\d]', '', current.get('content'))) if current and current.get('content') else None
+        op = int(re.sub(r'[^\d]', '', old.get('content'))) if old and old.get('content') else None
         if not cp: return {'error': 'قیمت پیدا نشد'}
         return {'current_price': cp, 'old_price': op}
     except Exception as e:
@@ -85,8 +85,9 @@ def extract_kala0098(url):
 
 def extract_basalam(url):
     try:
-        headers = {'User-Agent': 'Mozilla/5.0'}
-        response = requests.get(url, headers=headers, timeout=10)
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+        response = requests.get(url, headers=headers, timeout=15)
+        response.raise_for_status()
         html_text = response.text
         current = re.search(r'"price"\s*:\s*(\d+)', html_text)
         old = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
