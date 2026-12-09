@@ -16,8 +16,9 @@
         button:disabled { background: #9ca3af; cursor: not-allowed; }
         
         .product-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
-        .product-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
-        .product-title { font-weight: bold; color: #1f2937; }
+        .product-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; font-size: 0.85rem; color: #6b7280; }
+        .product-title { font-weight: bold; color: #1f2937; font-size: 1rem; }
+        
         .site-prices { display: flex; flex-direction: column; gap: 8px; }
         .site-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; }
         .site-name { font-weight: bold; width: 80px; }
@@ -26,7 +27,7 @@
         .price-current { color: #166534; font-weight: bold; }
         .price-old { color: #ef4444; text-decoration: line-through; font-size: 0.8rem; }
         
-        .cheaper-badge { background: #10b981; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; }
+        .action-btn { background: #f59e0b; color: white; padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; }
         
         .loading { text-align: center; margin-top: 20px; display: none; color: #6b7280; }
         .error-msg { color: #ef4444; font-size: 0.8rem; }
@@ -34,15 +35,15 @@
 </head>
 <body>
     <div class="container">
-        <h1>📊 مقایسه قیمت کالا ۹۸ و باسلام</h1>
+        <h1>📊 مدیریت مقایسه قیمت</h1>
         
         <div class="input-group">
             <input type="text" id="url1" placeholder="لینک کالا ۹۸" dir="ltr">
             <input type="text" id="url2" placeholder="لینک باسلام" dir="ltr">
-            <button onclick="addAndCompare()" id="addBtn">افزودن و مقایسه</button>
+            <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
         </div>
 
-        <div id="loading" class="loading">در حال دریافت قیمت‌ها و ذخیره در شیت... ⏳</div>
+        <div id="loading" class="loading">در حال پردازش... ⏳</div>
         
         <div id="productList"></div>
     </div>
@@ -56,43 +57,39 @@
 
             if (data.products) {
                 data.products.forEach((p, index) => {
-                    // p[0]=url1, p[1]=url2, p[2]=name, p[3]=price1_current, p[4]=price1_old, p[5]=price2_current, p[6]=price2_old, p[7]=cheaper
+                    // p[0]=name, p[1]=url1, p[2]=price1_current, p[3]=price1_old, p[4]=url2, p[5]=price2_current, p[6]=price2_old, p[7]=rowIndex
                     const card = document.createElement('div');
                     card.className = 'product-card';
                     
-                    let cheaperBadge = '';
-                    if (p[7] && p[7] !== 'نامشخص' && p[7] !== '') {
-                        cheaperBadge = `<span class="cheaper-badge">ارزان‌تر: ${p[7]}</span>`;
-                    }
-
                     card.innerHTML = `
                         <div class="product-header">
-                            <span class="product-title">محصول ${index + 1}</span>
-                            ${cheaperBadge}
+                            <span class="product-title">${p[0] || 'محصول ' + (index + 1)}</span>
+                            <span>ردیف ${p[7] + 1}</span>
                         </div>
                         <div class="site-prices">
                             <div class="site-row">
                                 <span class="site-name">کالا ۹۸:</span>
                                 <div class="price-values">
-                                    ${p[3] ? `<span class="price-current">${Number(p[3]).toLocaleString('fa-IR')} تومان</span>` : '<span class="error-msg">خطا در دریافت</span>'}
-                                    ${p[4] ? `<span class="price-old">${Number(p[4]).toLocaleString('fa-IR')}</span>` : ''}
+                                    ${p[2] ? `<span class="price-current">${Number(p[2]).toLocaleString('fa-IR')}</span>` : '<span class="error-msg">-</span>'}
+                                    ${p[3] ? `<span class="price-old">${Number(p[3]).toLocaleString('fa-IR')}</span>` : ''}
                                 </div>
                             </div>
                             <div class="site-row">
                                 <span class="site-name">باسلام:</span>
                                 <div class="price-values">
-                                    ${p[5] ? `<span class="price-current">${Number(p[5]).toLocaleString('fa-IR')} تومان</span>` : '<span class="error-msg">خطا در دریافت</span>'}
+                                    ${p[5] ? `<span class="price-current">${Number(p[5]).toLocaleString('fa-IR')}</span>` : '<span class="error-msg">-</span>'}
                                     ${p[6] ? `<span class="price-old">${Number(p[6]).toLocaleString('fa-IR')}</span>` : ''}
                                 </div>
                             </div>
                         </div>
+                        <button class="action-btn" onclick="updateProduct(${p[7]}, '${p[1]}', '${p[4]}')">🔄 به‌روزرسانی قیمت</button>
                     `;
                     list.appendChild(card);
                 });
             }
         }
 
-        async function addAndCompare() {
+        async function addProduct() {
             const u1 = document.getElementById('url1').value.trim();
             const u2 = document.getElementById('url2').value.trim();
             const btn = document.getElementById('addBtn');
@@ -104,31 +101,14 @@
             loading.style.display = 'block';
 
             try {
-                // 1. افزودن به شیت
                 await fetch('/add-product', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({url1: u1, url2: u2})
                 });
-
-                // 2. گرفتن لیست جدید و پیدا کردن ردیف آخر
-                const res = await fetch('/get-products');
-                const data = await res.json();
-                const lastProduct = data.products[data.products.length - 1];
-                const rowIndex = lastProduct[8]; // شماره ردیف
-
-                // 3. مقایسه همان محصول
-                await fetch('/compare-one', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({url1: u1, url2: u2, rowIndex: rowIndex})
-                });
-
-                // 4. پاک کردن فیلدها و بارگذاری مجدد لیست
                 document.getElementById('url1').value = '';
                 document.getElementById('url2').value = '';
                 await loadProducts();
-
             } catch (error) {
                 alert('خطا: ' + error.message);
             } finally {
@@ -137,7 +117,24 @@
             }
         }
 
-        // بارگذاری اولیه
+        async function updateProduct(rowIndex, url1, url2) {
+            const loading = document.getElementById('loading');
+            loading.style.display = 'block';
+
+            try {
+                await fetch('/update-product', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({url1: url1, url2: url2, rowIndex: rowIndex})
+                });
+                await loadProducts();
+            } catch (error) {
+                alert('خطا در به‌روزرسانی: ' + error.message);
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
         loadProducts();
     </script>
 </body>
