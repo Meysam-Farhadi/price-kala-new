@@ -11,120 +11,89 @@ SHEET_URL = os.environ.get('SHEET_URL')
 def index():
     return render_template('index.html')
 
-# تابع برای استخراج نام محصول از کالا 98
-def get_kala_name(soup):
-    try:
-        # تلاش برای خواندن از تگ h1
-        title_tag = soup.find('h1')
-        if title_tag:
-            return title_tag.get_text(strip=True)
-        # اگر h1 نبود، از title صفحه بخوان
-        if soup.title:
-            return soup.title.get_text(strip=True)
-        return "نامشخص"
-    except:
-        return "نامشخص"
-
 @app.route('/get-products', methods=['GET'])
 def get_products():
     if not SHEET_URL: return jsonify({'error': 'لینک شیت تنظیم نشده'}), 500
     try:
         response = requests.get(SHEET_URL)
         data = response.json()
-        products = data[1:] if len(data) > 1 else [] # حذف هدر
+        products = data[1:] if len(data) > 1 else []
         return jsonify({'products': products})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-@app.route('/add-product', methods=['POST'])
-def add_product():
+def extract_kala_data(url):
+    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+    res = requests.get(url, headers=headers, timeout=15)
+    res.raise_for_status()
+    soup = BeautifulSoup(res.text, 'html.parser')
+    
+    current_meta = soup.find('meta', attrs={'name': 'product_price'})
+    old_meta = soup.find('meta', attrs={'name': 'product_old_price'})
+    
+    current_price = int(re.sub(r'[^\d]', '', current_meta.get('content'))) if current_meta and current_meta.get('content') else None
+    old_price = int(re.sub(r'[^\d]', '', old_meta.get('content'))) if old_meta and old_meta.get('content') else None
+    
+    return current_price, old_price
+
+def extract_basalam_data(url):
+    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+    res = requests.get(url, headers=headers, timeout=15)
+    html_text = res.text
+    
+    # استخراج نام محصول از JSON باسلام
+    name_match = re.search(r'"name"\s*:\s*"([^"]+)"', html_text)
+    name = name_match.group(1) if name_match else "نامشخص"
+    
+    current_match = re.search(r'"price"\s*:\s*(\d+)', html_text)
+    old_match = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
+    
+    current_price = int(int(current_match.group(1)) / 10) if current_match else None
+    old_price = int(int(old_match.group(1)) / 10) if old_match else None
+    
+    return name, current_price, old_price
+
+@app.route('/compare', methods=['POST'])
+def compare_prices():
     data = request.json
-    url1 = data['url1']
-    url2 = data['url2']
+    url1 = data.get('url1')
+    url2 = data.get('url2')
+
+    if not url1 or not url2:
+        return jsonify({'error': 'لطفاً هر دو لینک را وارد کنید.'}), 400
 
     try:
-        # 1. استخراج اطلاعات کالا 98 (قیمت و نام)
-        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
-        res1 = requests.get(url1, headers=headers, timeout=15)
-        soup1 = BeautifulSoup(res1.text, 'html.parser')
-        
-        product_name = get_kala_name(soup1)
-        
-        current1_meta = soup1.find('meta', attrs={'name': 'product_price'})
-        old1_meta = soup1.find('meta', attrs={'name': 'product_old_price'})
-        
-        price1_current = int(re.sub(r'[^\d]', '', current1_meta.get('content'))) if current1_meta and current1_meta.get('content') else ''
-        price1_old = int(re.sub(r'[^\d]', '', old1_meta.get('content'))) if old1_meta and old1_meta.get('content') else ''
+        p1_current, p1_old = extract_kala_data(url1)
+        name2, p2_current, p2_old = extract_basalam_data(url2)
 
-        # 2. استخراج اطلاعات باسلام
-        res2 = requests.get(url2, headers=headers, timeout=15)
-        html_text2 = res2.text
-        price2_match = re.search(r'"price"\s*:\s*(\d+)', html_text2)
-        primary2_match = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text2)
-        
-        price2_current = int(int(price2_match.group(1)) / 10) if price2_match else ''
-        price2_old = int(int(primary2_match.group(1)) / 10) if primary2_match else ''
+        if p1_current is None or p2_current is None:
+            return jsonify({'error': 'قیمت در یکی از سایت‌ها پیدا نشد.'}), 500
 
-        # 3. ذخیره در شیت
-        payload = {
-            'action': 'add',
-            'name': product_name,
-            'site1': url1,
-            'price1_current': price1_current,
-            'price1_old': price1_old,
-            'site2': url2,
-            'price2_current': price2_current,
-            'price2_old': price2_old
-        }
-        requests.post(SHEET_URL, json=payload)
+        # مقایسه قیمت نهایی
+        cheaper = 'equal'
+        if p1_current < p2_current: cheaper = 'site1'
+        elif p2_current < p1_current: cheaper = 'site2'
 
-        return jsonify({'status': 'ok'})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-@app.route('/update-product', methods=['POST'])
-def update_product():
-    data = request.json
-    url1 = data['url1']
-    url2 = data['url2']
-    row_index = data['rowIndex']
-
-    try:
-        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
-        
-        # استخراج مجدد قیمت‌های کالا 98
-        res1 = requests.get(url1, headers=headers, timeout=15)
-        soup1 = BeautifulSoup(res1.text, 'html.parser')
-        current1_meta = soup1.find('meta', attrs={'name': 'product_price'})
-        old1_meta = soup1.find('meta', attrs={'name': 'product_old_price'})
-        price1_current = int(re.sub(r'[^\d]', '', current1_meta.get('content'))) if current1_meta and current1_meta.get('content') else ''
-        price1_old = int(re.sub(r'[^\d]', '', old1_meta.get('content'))) if old1_meta and old1_meta.get('content') else ''
-
-        # استخراج مجدد قیمت‌های باسلام
-        res2 = requests.get(url2, headers=headers, timeout=15)
-        html_text2 = res2.text
-        price2_match = re.search(r'"price"\s*:\s*(\d+)', html_text2)
-        primary2_match = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text2)
-        price2_current = int(int(price2_match.group(1)) / 10) if price2_match else ''
-        price2_old = int(int(primary2_match.group(1)) / 10) if primary2_match else ''
-
-        # به‌روزرسانی در شیت
-        payload = {
-            'action': 'update',
-            'rowIndex': row_index,
-            'price1_current': price1_current,
-            'price1_old': price1_old,
-            'price2_current': price2_current,
-            'price2_old': price2_old
-        }
-        requests.post(SHEET_URL, json=payload)
+        # ذخیره در شیت (فقط نام، لینک‌ها و قیمت اصلی باسلام)
+        if SHEET_URL:
+            payload = {
+                'action': 'add',
+                'name': name2,
+                'site1': url1,
+                'site2': url2,
+                'price2_old': p2_old if p2_old else ''
+            }
+            requests.post(SHEET_URL, json=payload)
 
         return jsonify({
-            'price1_current': price1_current, 'price1_old': price1_old,
-            'price2_current': price2_current, 'price2_old': price2_old
+            'name': name2,
+            'site1': {'current': p1_current, 'old': p1_old},
+            'site2': {'current': p2_current, 'old': p2_old},
+            'cheaper': cheaper
         })
+
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': f'خطای داخلی سرور: {str(e)}'}), 500
 
 if __name__ == '__main__':
     app.run(debug=True)
