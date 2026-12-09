@@ -76,13 +76,16 @@ def compare_prices():
 
         # ذخیره در شیت (فقط نام، لینک‌ها و قیمت اصلی باسلام)
         if SHEET_URL:
+             price2_old_to_save = p2_old if p2_old is not None else ''
+            
             payload = {
                 'action': 'add',
                 'name': name2,
                 'site1': url1,
                 'site2': url2,
-                'price2_old': p2_old if p2_old else ''
+                'price2_old': price2_old_to_save
             }
+            print("SENDING TO SHEET:", payload) # این خط را اضافه کنید
             requests.post(SHEET_URL, json=payload)
 
         return jsonify({
