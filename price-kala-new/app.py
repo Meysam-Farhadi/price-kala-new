@@ -76,7 +76,7 @@ def compare_prices():
 
         # ذخیره در شیت (فقط نام، لینک‌ها و قیمت اصلی باسلام)
         if SHEET_URL:
-             price2_old_to_save = p2_old if p2_old is not None else ''
+            price2_old_to_save = p2_old if p2_old is not None else ''
             
             payload = {
                 'action': 'add',
