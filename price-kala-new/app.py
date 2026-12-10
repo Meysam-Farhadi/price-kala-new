@@ -62,9 +62,13 @@ def compare_prices():
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
         
-        # بررسی ناموجودی
-        is_unavailable = (p1_current is None or p1_current == 0) and (p2_current is None or p2_current == 0)
-        status = 'ناموجود' if is_unavailable else 'جدید'
+        # --- اصلاح شرط: اگر یکی از دو قیمت ناموجود بود، وضعیت ناموجود شود ---
+        is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
+        
+        if is_unavailable:
+            status = 'ناموجود'
+        else:
+            status = 'جدید'
         
         if SHEET_URL:
             payload = {
@@ -88,8 +92,8 @@ def update_product():
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
         
-        # بررسی ناموجودی
-        is_unavailable = (p1_current is None or p1_current == 0) and (p2_current is None or p2_current == 0)
+        # --- اصلاح شرط ---
+        is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
         
         if is_unavailable:
             status = "ناموجود"
@@ -129,7 +133,8 @@ def update_all():
                 p1_current, p1_old = extract_kala_data(url1)
                 name2, p2_current, p2_old = extract_basalam_data(url2)
                 
-                is_unavailable = (p1_current is None or p1_current == 0) and (p2_current is None or p2_current == 0)
+                # --- اصلاح شرط ---
+                is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
                 
                 if is_unavailable:
                     status = "ناموجود"
