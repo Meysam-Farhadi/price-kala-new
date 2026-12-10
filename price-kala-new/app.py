@@ -3,6 +3,7 @@ import requests
 from bs4 import BeautifulSoup
 import re
 import os
+import time
 
 app = Flask(__name__)
 SHEET_URL = os.environ.get('SHEET_URL')
@@ -76,6 +77,42 @@ def update_product():
             payload = {'action': 'update', 'rowIndex': row_index, 'name': name2, 'price1_current': p1_current, 'price1_old': p1_old, 'price2_current': p2_current, 'price2_old': p2_old}
             requests.post(SHEET_URL, json=payload)
         return jsonify({'status': 'ok'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+# --- مسیر جدید برای مقایسه گروهی ---
+@app.route('/update-all', methods=['POST'])
+def update_all():
+    if not SHEET_URL: return jsonify({'error': 'لینک شیت تنظیم نشده'}), 500
+    try:
+        # 1. گرفتن لیست همه محصولات
+        response = requests.get(SHEET_URL)
+        data = response.json()
+        products = data[1:] if len(data) > 1 else []
+        
+        results = []
+        # 2. حلقه روی همه محصولات
+        for i, p in enumerate(products):
+            row_index = p[7] # شماره ردیف
+            url1 = p[1]
+            url2 = p[4]
+            
+            try:
+                # استخراج قیمت‌های جدید
+                p1_current, p1_old = extract_kala_data(url1)
+                name2, p2_current, p2_old = extract_basalam_data(url2)
+                
+                # به‌روزرسانی در شیت
+                payload = {'action': 'update', 'rowIndex': row_index, 'name': name2, 'price1_current': p1_current, 'price1_old': p1_old, 'price2_current': p2_current, 'price2_old': p2_old}
+                requests.post(SHEET_URL, json=payload)
+                results.append({'row': row_index, 'status': 'success'})
+                
+                # تاخیر کوتاه برای جلوگیری از بلاک شدن
+                time.sleep(1) 
+            except Exception as e:
+                results.append({'row': row_index, 'status': 'error', 'message': str(e)})
+                
+        return jsonify({'status': 'completed', 'results': results})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
