@@ -56,11 +56,14 @@ def compare_prices():
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
         if p1_current is None or p2_current is None: return jsonify({'error': 'قیمت پیدا نشد.'}), 500
-        cheaper = 'site1' if p1_current < p2_current else 'site2' if p2_current < p1_current else 'equal'
+        
         if SHEET_URL:
-            payload = {'action': 'add', 'name': name2, 'site1': url1, 'price1_current': p1_current, 'price1_old': p1_old, 'site2': url2, 'price2_current': p2_current, 'price2_old': p2_old}
+            payload = {
+                'action': 'add', 'name': name2, 'site1': url1, 'price1_current': p1_current, 'price1_old': p1_old,
+                'site2': url2, 'price2_current': p2_current, 'price2_old': p2_old, 'status': 'جدید'
+            }
             requests.post(SHEET_URL, json=payload)
-        return jsonify({'name': name2, 'site1': {'current': p1_current, 'old': p1_old}, 'site2': {'current': p2_current, 'old': p2_old}, 'cheaper': cheaper})
+        return jsonify({'status': 'ok'})
     except Exception as e:
         return jsonify({'error': f'خطای داخلی: {str(e)}'}), 500
 
@@ -70,48 +73,64 @@ def update_product():
     url1 = data['url1']
     url2 = data['url2']
     row_index = data['rowIndex']
+    old_p1_current = data.get('old_p1_current') # قیمت فعلی قبلی برای مقایسه
+    old_p2_current = data.get('old_p2_current')
+
     try:
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
+        
+        # محاسبه وضعیت
+        status = "بدون تغییر"
+        if p1_current and old_p1_current:
+            if p1_current > old_p1_current: status = "افزایش"
+            elif p1_current < old_p1_current: status = "کاهش"
+        
         if SHEET_URL:
-            payload = {'action': 'update', 'rowIndex': row_index, 'name': name2, 'price1_current': p1_current, 'price1_old': p1_old, 'price2_current': p2_current, 'price2_old': p2_old}
+            payload = {
+                'action': 'update', 'rowIndex': row_index, 'name': name2, 
+                'price1_current': p1_current, 'price1_old': p1_old, 
+                'price2_current': p2_current, 'price2_old': p2_old,
+                'status': status
+            }
             requests.post(SHEET_URL, json=payload)
-        return jsonify({'status': 'ok'})
+        return jsonify({'status': 'ok', 'new_status': status})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-# --- مسیر جدید برای مقایسه گروهی ---
 @app.route('/update-all', methods=['POST'])
 def update_all():
     if not SHEET_URL: return jsonify({'error': 'لینک شیت تنظیم نشده'}), 500
     try:
-        # 1. گرفتن لیست همه محصولات
         response = requests.get(SHEET_URL)
         data = response.json()
         products = data[1:] if len(data) > 1 else []
-        
         results = []
-        # 2. حلقه روی همه محصولات
         for i, p in enumerate(products):
-            row_index = p[7] # شماره ردیف
+            row_index = p[8] # ایندکس ردیف در ساختار جدید
             url1 = p[1]
             url2 = p[4]
+            old_p1_current = p[2] # قیمت فعلی قبلی
             
             try:
-                # استخراج قیمت‌های جدید
                 p1_current, p1_old = extract_kala_data(url1)
                 name2, p2_current, p2_old = extract_basalam_data(url2)
                 
-                # به‌روزرسانی در شیت
-                payload = {'action': 'update', 'rowIndex': row_index, 'name': name2, 'price1_current': p1_current, 'price1_old': p1_old, 'price2_current': p2_current, 'price2_old': p2_old}
+                status = "بدون تغییر"
+                if p1_current and old_p1_current:
+                    if p1_current > old_p1_current: status = "افزایش"
+                    elif p1_current < old_p1_current: status = "کاهش"
+
+                payload = {
+                    'action': 'update', 'rowIndex': row_index, 'name': name2, 
+                    'price1_current': p1_current, 'price1_old': p1_old, 
+                    'price2_current': p2_current, 'price2_old': p2_old, 'status': status
+                }
                 requests.post(SHEET_URL, json=payload)
                 results.append({'row': row_index, 'status': 'success'})
-                
-                # تاخیر کوتاه برای جلوگیری از بلاک شدن
                 time.sleep(1) 
             except Exception as e:
                 results.append({'row': row_index, 'status': 'error', 'message': str(e)})
-                
         return jsonify({'status': 'completed', 'results': results})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
