@@ -41,7 +41,6 @@ def extract_basalam_data(url):
     res = requests.get(url, headers=headers, timeout=15)
     html_text = res.text
     
-    # استخراج نام محصول از JSON باسلام
     name_match = re.search(r'"name"\s*:\s*"([^"]+)"', html_text)
     name = name_match.group(1) if name_match else "نامشخص"
     
@@ -69,14 +68,13 @@ def compare_prices():
         if p1_current is None or p2_current is None:
             return jsonify({'error': 'قیمت در یکی از سایت‌ها پیدا نشد.'}), 500
 
-        # مقایسه قیمت نهایی
         cheaper = 'equal'
         if p1_current < p2_current: cheaper = 'site1'
         elif p2_current < p1_current: cheaper = 'site2'
 
-        # ذخیره در شیت (فقط نام، لینک‌ها و قیمت اصلی باسلام)
         if SHEET_URL:
-            price2_old_to_save = p2_old if p2_old is not None else ''
+            # اطمینان از اینکه قیمت یک عدد است و خالی نیست
+            price2_old_to_save = int(p2_old) if p2_old is not None else 0
             
             payload = {
                 'action': 'add',
@@ -85,7 +83,7 @@ def compare_prices():
                 'site2': url2,
                 'price2_old': price2_old_to_save
             }
-            print("SENDING TO SHEET:", payload) # این خط را اضافه کنید
+            print("SENDING TO SHEET:", payload) # برای دیباگ
             requests.post(SHEET_URL, json=payload)
 
         return jsonify({
