@@ -2,9 +2,22 @@
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مدیریت مقایسه قیمت</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kaline Shop</title>
+    
+    <!-- تنظیمات اپلیکیشن وب برای iOS -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Kaline Shop">
+    
+    <!-- آیکون اختصاصی (این خط را با آدرس عکس خود عوض کنید) -->
+    <!-- <link rel="apple-touch-icon" href="https://your-domain.com/icon.png"> -->
+    
+    <!-- برای این تست، از یک آیکون پیش‌فرض استفاده می‌کنیم -->
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3140/3140350.png">
+
     <style>
+        /* استایل‌ها (همان کدهای قبلی با کمی بهبود) */
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; padding: 16px; margin: 0; }
         .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
         h1 { text-align: center; color: #1f2937; font-size: 1.2rem; margin-bottom: 20px; }
@@ -15,8 +28,12 @@
         button:hover { background: #2563eb; }
         button:disabled { background: #9ca3af; }
         
-        .search-box { margin-bottom: 20px; }
+        .filter-search-group { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .search-box { flex: 2; min-width: 200px; }
         .search-box input { width: 100%; box-sizing: border-box; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 1rem; }
+        
+        .filter-box { flex: 1; min-width: 150px; }
+        .filter-box select { width: 100%; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 0.9rem; background: white; cursor: pointer; }
 
         .main-actions { display: flex; gap: 10px; margin-bottom: 20px; }
         .btn-update-all { background: #10b981; flex: 1; }
@@ -44,7 +61,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>📊 مدیریت مقایسه قیمت</h1>
+        <h1>📊 Kaline Shop</h1>
         
         <div class="input-group">
             <input type="text" id="url1" placeholder="لینک کالا ۹۸" dir="ltr">
@@ -52,9 +69,20 @@
             <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
         </div>
 
-        <!-- فیلد جستجو -->
-        <div class="search-box">
-            <input type="text" id="searchInput" placeholder="🔍 جستجوی نام محصول..." oninput="filterProducts()">
+        <!-- فیلتر و جستجو -->
+        <div class="filter-search-group">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="🔍 جستجوی نام محصول..." oninput="applyFilters()">
+            </div>
+            <div class="filter-box">
+                <select id="statusFilter" onchange="applyFilters()">
+                    <option value="all">همه وضعیت‌ها</option>
+                    <option value="بدون تغییر">بدون تغییر</option>
+                    <option value="افزایش">افزایش قیمت</option>
+                    <option value="کاهش">کاهش قیمت</option>
+                    <option value="جدید">محصولات جدید</option>
+                </select>
+            </div>
         </div>
 
         <div class="main-actions">
@@ -67,16 +95,32 @@
     </div>
 
     <script>
-        let allProducts = []; // ذخیره همه محصولات برای فیلتر کردن
+        let allProducts = [];
 
         async function loadProducts() {
             const res = await fetch('/get-products');
             const data = await res.json();
             allProducts = data.products || [];
-            renderProducts(allProducts);
+            applyFilters();
         }
 
-        // تابع جدید برای رندر کردن محصولات (با قابلیت فیلتر)
+        function applyFilters() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            let filtered = allProducts;
+
+            if (query) {
+                filtered = filtered.filter(p => (p[0] || '').toLowerCase().includes(query));
+            }
+
+            if (statusFilter !== 'all') {
+                filtered = filtered.filter(p => (p[7] || 'جدید') === statusFilter);
+            }
+
+            renderProducts(filtered);
+        }
+
         function renderProducts(products) {
             const list = document.getElementById('productList');
             list.innerHTML = '';
@@ -87,10 +131,8 @@
             }
 
             products.forEach((p, index) => {
-                // p[0]=name, p[1]=url1, p[2]=price1_current, p[3]=price1_old, p[4]=url2, p[5]=price2_current, p[6]=price2_old, p[7]=status, p[8]=rowIndex
                 const fmt = (val) => (!val || val === '' || isNaN(val)) ? '-' : Number(val).toLocaleString('fa-IR');
                 
-                // تعیین رنگ و متن برای وضعیت
                 let statusText = p[7] || 'جدید';
                 let statusClass = 'status-new';
                 if (statusText === 'افزایش') statusClass = 'status-up';
@@ -122,17 +164,6 @@
                 `;
                 list.appendChild(card);
             });
-        }
-
-        // تابع جستجو
-        function filterProducts() {
-            const query = document.getElementById('searchInput').value.trim().toLowerCase();
-            if (!query) {
-                renderProducts(allProducts);
-                return;
-            }
-            const filtered = allProducts.filter(p => (p[0] || '').toLowerCase().includes(query));
-            renderProducts(filtered);
         }
 
         async function addProduct() {
