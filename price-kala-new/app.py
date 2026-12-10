@@ -24,27 +24,33 @@ def get_products():
         return jsonify({'error': str(e)}), 500
 
 def extract_kala_data(url):
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
-    res = requests.get(url, headers=headers, timeout=15)
-    res.raise_for_status()
-    soup = BeautifulSoup(res.text, 'html.parser')
-    current_meta = soup.find('meta', attrs={'name': 'product_price'})
-    old_meta = soup.find('meta', attrs={'name': 'product_old_price'})
-    current_price = int(re.sub(r'[^\d]', '', current_meta.get('content'))) if current_meta and current_meta.get('content') else None
-    old_price = int(re.sub(r'[^\d]', '', old_meta.get('content'))) if old_meta and old_meta.get('content') else None
-    return current_price, old_price
+    try:
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+        res = requests.get(url, headers=headers, timeout=15)
+        res.raise_for_status()
+        soup = BeautifulSoup(res.text, 'html.parser')
+        current_meta = soup.find('meta', attrs={'name': 'product_price'})
+        old_meta = soup.find('meta', attrs={'name': 'product_old_price'})
+        current_price = int(re.sub(r'[^\d]', '', current_meta.get('content'))) if current_meta and current_meta.get('content') else None
+        old_price = int(re.sub(r'[^\d]', '', old_meta.get('content'))) if old_meta and old_meta.get('content') else None
+        return current_price, old_price
+    except:
+        return None, None
 
 def extract_basalam_data(url):
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
-    res = requests.get(url, headers=headers, timeout=15)
-    html_text = res.text
-    name_match = re.search(r'"name"\s*:\s*"([^"]+)"', html_text)
-    name = name_match.group(1) if name_match else "نامشخص"
-    current_match = re.search(r'"price"\s*:\s*(\d+)', html_text)
-    old_match = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
-    current_price = int(int(current_match.group(1)) / 10) if current_match else None
-    old_price = int(int(old_match.group(1)) / 10) if old_match else None
-    return name, current_price, old_price
+    try:
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+        res = requests.get(url, headers=headers, timeout=15)
+        html_text = res.text
+        name_match = re.search(r'"name"\s*:\s*"([^"]+)"', html_text)
+        name = name_match.group(1) if name_match else "نامشخص"
+        current_match = re.search(r'"price"\s*:\s*(\d+)', html_text)
+        old_match = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
+        current_price = int(int(current_match.group(1)) / 10) if current_match else None
+        old_price = int(int(old_match.group(1)) / 10) if old_match else None
+        return name, current_price, old_price
+    except:
+        return "نامشخص", None, None
 
 @app.route('/compare', methods=['POST'])
 def compare_prices():
@@ -55,12 +61,15 @@ def compare_prices():
     try:
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
-        if p1_current is None or p2_current is None: return jsonify({'error': 'قیمت پیدا نشد.'}), 500
+        
+        # بررسی ناموجودی
+        is_unavailable = (p1_current is None or p1_current == 0) and (p2_current is None or p2_current == 0)
+        status = 'ناموجود' if is_unavailable else 'جدید'
         
         if SHEET_URL:
             payload = {
-                'action': 'add', 'name': name2, 'site1': url1, 'price1_current': p1_current, 'price1_old': p1_old,
-                'site2': url2, 'price2_current': p2_current, 'price2_old': p2_old, 'status': 'جدید'
+                'action': 'add', 'name': name2, 'site1': url1, 'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0,
+                'site2': url2, 'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 'status': status
             }
             requests.post(SHEET_URL, json=payload)
         return jsonify({'status': 'ok'})
@@ -74,22 +83,27 @@ def update_product():
     url2 = data['url2']
     row_index = data['rowIndex']
     old_p1_current = data.get('old_p1_current')
-    old_p2_current = data.get('old_p2_current')
-
+    
     try:
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
         
-        status = "بدون تغییر"
-        if p1_current and old_p1_current:
-            if p1_current > old_p1_current: status = "افزایش"
-            elif p1_current < old_p1_current: status = "کاهش"
+        # بررسی ناموجودی
+        is_unavailable = (p1_current is None or p1_current == 0) and (p2_current is None or p2_current == 0)
+        
+        if is_unavailable:
+            status = "ناموجود"
+        else:
+            status = "بدون تغییر"
+            if p1_current and old_p1_current:
+                if p1_current > old_p1_current: status = "افزایش"
+                elif p1_current < old_p1_current: status = "کاهش"
         
         if SHEET_URL:
             payload = {
                 'action': 'update', 'rowIndex': row_index, 'name': name2, 
-                'price1_current': p1_current, 'price1_old': p1_old, 
-                'price2_current': p2_current, 'price2_old': p2_old,
+                'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0, 
+                'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0,
                 'status': status
             }
             requests.post(SHEET_URL, json=payload)
@@ -115,15 +129,20 @@ def update_all():
                 p1_current, p1_old = extract_kala_data(url1)
                 name2, p2_current, p2_old = extract_basalam_data(url2)
                 
-                status = "بدون تغییر"
-                if p1_current and old_p1_current:
-                    if p1_current > old_p1_current: status = "افزایش"
-                    elif p1_current < old_p1_current: status = "کاهش"
+                is_unavailable = (p1_current is None or p1_current == 0) and (p2_current is None or p2_current == 0)
+                
+                if is_unavailable:
+                    status = "ناموجود"
+                else:
+                    status = "بدون تغییر"
+                    if p1_current and old_p1_current:
+                        if p1_current > old_p1_current: status = "افزایش"
+                        elif p1_current < old_p1_current: status = "کاهش"
 
                 payload = {
                     'action': 'update', 'rowIndex': row_index, 'name': name2, 
-                    'price1_current': p1_current, 'price1_old': p1_old, 
-                    'price2_current': p2_current, 'price2_old': p2_old, 'status': status
+                    'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0, 
+                    'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 'status': status
                 }
                 requests.post(SHEET_URL, json=payload)
                 results.append({'row': row_index, 'status': 'success'})
