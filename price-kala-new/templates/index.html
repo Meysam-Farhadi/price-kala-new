@@ -5,23 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Kaline Shop</title>
     
-    <!-- تنظیمات اپلیکیشن وب برای iOS -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Kaline Shop">
     
-    <!-- آیکون اختصاصی (این خط را با آدرس عکس خود عوض کنید) -->
-    <!-- <link rel="apple-touch-icon" href="https://your-domain.com/icon.png"> -->
-    
-    <!-- برای این تست، از یک آیکون پیش‌فرض استفاده می‌کنیم -->
-    <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/a58b3c8a0fabd107747b6cc35d791cc36b9e52fe/price-kala-new/icon.png">
+    <!-- آیکون اختصاصی برای صفحه اصلی -->
+    <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/main/icon.png">
 
     <style>
-        /* استایل‌ها (همان کدهای قبلی با کمی بهبود) */
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; padding: 16px; margin: 0; }
         .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
-        h1 { text-align: center; color: #1f2937; font-size: 1.2rem; margin-bottom: 20px; }
         
+        /* استایل هدر با آیکون */
+        .header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; }
+        .header img { width: 40px; height: 40px; border-radius: 8px; }
+        .header h1 { color: #1f2937; font-size: 1.2rem; margin: 0; }
+
         .input-group { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
         input { flex: 1; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; min-width: 200px; direction: ltr; font-size: 0.9rem; }
         button { padding: 12px 20px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
@@ -48,12 +47,14 @@
         .status-up { background: #ef4444; }
         .status-down { background: #10b981; }
         .status-same { background: #9ca3af; }
+        .status-unavailable { background: #f59e0b; } /* رنگ نارنجی برای ناموجود */
 
         .site-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; margin-bottom: 6px; }
         .site-name { font-weight: bold; width: 80px; }
         .price-values { display: flex; gap: 15px; flex: 1; justify-content: flex-end; align-items: center; }
         .price-current { color: #166534; font-weight: bold; font-size: 1rem; }
         .price-old { color: #ef4444; text-decoration: line-through; font-size: 0.8rem; }
+        .price-na { color: #ef4444; font-weight: bold; }
         
         .action-btn { background: #f59e0b; color: white; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; width: 100%; }
         .loading { text-align: center; margin-top: 20px; display: none; }
@@ -61,7 +62,11 @@
 </head>
 <body>
     <div class="container">
-        <h1>📊 Kaline Shop</h1>
+        <!-- هدر با آیکون -->
+        <div class="header">
+            <img src="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/main/icon.png" alt="Kaline Shop">
+            <h1>Kaline Shop</h1>
+        </div>
         
         <div class="input-group">
             <input type="text" id="url1" placeholder="لینک کالا ۹۸" dir="ltr">
@@ -69,7 +74,6 @@
             <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
         </div>
 
-        <!-- فیلتر و جستجو -->
         <div class="filter-search-group">
             <div class="search-box">
                 <input type="text" id="searchInput" placeholder="🔍 جستجوی نام محصول..." oninput="applyFilters()">
@@ -80,6 +84,7 @@
                     <option value="بدون تغییر">بدون تغییر</option>
                     <option value="افزایش">افزایش قیمت</option>
                     <option value="کاهش">کاهش قیمت</option>
+                    <option value="ناموجود">ناموجود</option> <!-- فیلتر جدید -->
                     <option value="جدید">محصولات جدید</option>
                 </select>
             </div>
@@ -131,13 +136,18 @@
             }
 
             products.forEach((p, index) => {
-                const fmt = (val) => (!val || val === '' || isNaN(val)) ? '-' : Number(val).toLocaleString('fa-IR');
+                // تابع کمکی: اگر مقدار 0 یا خالی بود، بنویس ناموجود
+                const fmt = (val) => {
+                    if (!val || val === '' || val == 0 || isNaN(val)) return '<span class="price-na">ناموجود</span>';
+                    return Number(val).toLocaleString('fa-IR');
+                };
                 
                 let statusText = p[7] || 'جدید';
                 let statusClass = 'status-new';
                 if (statusText === 'افزایش') statusClass = 'status-up';
                 else if (statusText === 'کاهش') statusClass = 'status-down';
                 else if (statusText === 'بدون تغییر') statusClass = 'status-same';
+                else if (statusText === 'ناموجود') statusClass = 'status-unavailable';
 
                 const card = document.createElement('div');
                 card.className = 'product-card';
