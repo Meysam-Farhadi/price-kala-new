@@ -13,6 +13,11 @@
         button { padding: 12px 20px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
         button:hover { background: #2563eb; }
         button:disabled { background: #9ca3af; }
+        
+        .main-actions { display: flex; gap: 10px; margin-bottom: 20px; }
+        .btn-update-all { background: #10b981; flex: 1; }
+        .btn-update-all:hover { background: #059669; }
+
         .product-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
         .product-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; font-size: 0.85rem; color: #6b7280; }
         .product-title { font-weight: bold; color: #1f2937; font-size: 0.95rem; flex: 1; margin-left: 10px; }
@@ -23,18 +28,24 @@
         .price-old { color: #ef4444; text-decoration: line-through; font-size: 0.8rem; }
         .action-btn { background: #f59e0b; color: white; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; width: 100%; }
         .loading { text-align: center; margin-top: 20px; display: none; }
-        .error-msg { color: #ef4444; font-size: 0.8rem; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>📊 مدیریت مقایسه قیمت</h1>
+        
         <div class="input-group">
             <input type="text" id="url1" placeholder="لینک کالا ۹۸" dir="ltr">
             <input type="text" id="url2" placeholder="لینک باسلام" dir="ltr">
             <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
         </div>
-        <div id="loading" class="loading">در حال پردازش... ⏳</div>
+
+        <div class="main-actions">
+            <button class="btn-update-all" onclick="updateAll()" id="updateAllBtn">🔄 به‌روزرسانی همه محصولات</button>
+        </div>
+
+        <div id="loading" class="loading">در حال پردازش... ⏳ (ممکن است چند دقیقه طول بکشد)</div>
+        
         <div id="productList"></div>
     </div>
 
@@ -67,7 +78,7 @@
                                 <span class="price-old">${fmt(p[6])}</span>
                             </div>
                         </div>
-                        <button class="action-btn" onclick="updateProduct(${p[7]}, '${p[1]}', '${p[4]}')">🔄 به‌روزرسانی قیمت</button>
+                        <button class="action-btn" onclick="updateProduct(${p[7]}, '${p[1]}', '${p[4]}')">🔄 به‌روزرسانی این محصول</button>
                     `;
                     list.appendChild(card);
                 });
@@ -110,6 +121,30 @@
             } catch (error) {
                 alert('خطا در به‌روزرسانی: ' + error.message);
             } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        // تابع جدید برای به‌روزرسانی همه
+        async function updateAll() {
+            const btn = document.getElementById('updateAllBtn');
+            btn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+
+            try {
+                const res = await fetch('/update-all', { method: 'POST' });
+                const data = await res.json();
+                
+                if (data.status === 'completed') {
+                    alert('همه محصولات با موفقیت به‌روزرسانی شدند!');
+                } else {
+                    alert('خطا در به‌روزرسانی گروهی: ' + (data.error || 'نامشخص'));
+                }
+                await loadProducts();
+            } catch (error) {
+                alert('خطای شبکه: ' + error.message);
+            } finally {
+                btn.disabled = false;
                 document.getElementById('loading').style.display = 'none';
             }
         }
