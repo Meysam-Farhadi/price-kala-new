@@ -27,29 +27,22 @@ def extract_kala_data(url):
     res = requests.get(url, headers=headers, timeout=15)
     res.raise_for_status()
     soup = BeautifulSoup(res.text, 'html.parser')
-    
     current_meta = soup.find('meta', attrs={'name': 'product_price'})
     old_meta = soup.find('meta', attrs={'name': 'product_old_price'})
-    
     current_price = int(re.sub(r'[^\d]', '', current_meta.get('content'))) if current_meta and current_meta.get('content') else None
     old_price = int(re.sub(r'[^\d]', '', old_meta.get('content'))) if old_meta and old_meta.get('content') else None
-    
     return current_price, old_price
 
 def extract_basalam_data(url):
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
     res = requests.get(url, headers=headers, timeout=15)
     html_text = res.text
-    
     name_match = re.search(r'"name"\s*:\s*"([^"]+)"', html_text)
     name = name_match.group(1) if name_match else "نامشخص"
-    
     current_match = re.search(r'"price"\s*:\s*(\d+)', html_text)
     old_match = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
-    
     current_price = int(int(current_match.group(1)) / 10) if current_match else None
     old_price = int(int(old_match.group(1)) / 10) if old_match else None
-    
     return name, current_price, old_price
 
 @app.route('/compare', methods=['POST'])
@@ -57,43 +50,34 @@ def compare_prices():
     data = request.json
     url1 = data.get('url1')
     url2 = data.get('url2')
-
-    if not url1 or not url2:
-        return jsonify({'error': 'لطفاً هر دو لینک را وارد کنید.'}), 400
-
+    if not url1 or not url2: return jsonify({'error': 'لطفاً هر دو لینک را وارد کنید.'}), 400
     try:
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
-
-        if p1_current is None or p2_current is None:
-            return jsonify({'error': 'قیمت در یکی از سایت‌ها پیدا نشد.'}), 500
-
-        cheaper = 'equal'
-        if p1_current < p2_current: cheaper = 'site1'
-        elif p2_current < p1_current: cheaper = 'site2'
-
+        if p1_current is None or p2_current is None: return jsonify({'error': 'قیمت پیدا نشد.'}), 500
+        cheaper = 'site1' if p1_current < p2_current else 'site2' if p2_current < p1_current else 'equal'
         if SHEET_URL:
-            payload = {
-                'action': 'add',
-                'name': name2,
-                'site1': url1,
-                'price1_current': p1_current,
-                'price1_old': p1_old,
-                'site2': url2,
-                'price2_current': p2_current,
-                'price2_old': p2_old
-            }
+            payload = {'action': 'add', 'name': name2, 'site1': url1, 'price1_current': p1_current, 'price1_old': p1_old, 'site2': url2, 'price2_current': p2_current, 'price2_old': p2_old}
             requests.post(SHEET_URL, json=payload)
-
-        return jsonify({
-            'name': name2,
-            'site1': {'current': p1_current, 'old': p1_old},
-            'site2': {'current': p2_current, 'old': p2_old},
-            'cheaper': cheaper
-        })
-
+        return jsonify({'name': name2, 'site1': {'current': p1_current, 'old': p1_old}, 'site2': {'current': p2_current, 'old': p2_old}, 'cheaper': cheaper})
     except Exception as e:
-        return jsonify({'error': f'خطای داخلی سرور: {str(e)}'}), 500
+        return jsonify({'error': f'خطای داخلی: {str(e)}'}), 500
+
+@app.route('/update-product', methods=['POST'])
+def update_product():
+    data = request.json
+    url1 = data['url1']
+    url2 = data['url2']
+    row_index = data['rowIndex']
+    try:
+        p1_current, p1_old = extract_kala_data(url1)
+        name2, p2_current, p2_old = extract_basalam_data(url2)
+        if SHEET_URL:
+            payload = {'action': 'update', 'rowIndex': row_index, 'name': name2, 'price1_current': p1_current, 'price1_old': p1_old, 'price2_current': p2_current, 'price2_old': p2_old}
+            requests.post(SHEET_URL, json=payload)
+        return jsonify({'status': 'ok'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     app.run(debug=True)
