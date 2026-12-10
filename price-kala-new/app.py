@@ -73,14 +73,13 @@ def update_product():
     url1 = data['url1']
     url2 = data['url2']
     row_index = data['rowIndex']
-    old_p1_current = data.get('old_p1_current') # قیمت فعلی قبلی برای مقایسه
+    old_p1_current = data.get('old_p1_current')
     old_p2_current = data.get('old_p2_current')
 
     try:
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
         
-        # محاسبه وضعیت
         status = "بدون تغییر"
         if p1_current and old_p1_current:
             if p1_current > old_p1_current: status = "افزایش"
@@ -107,10 +106,10 @@ def update_all():
         products = data[1:] if len(data) > 1 else []
         results = []
         for i, p in enumerate(products):
-            row_index = p[8] # ایندکس ردیف در ساختار جدید
+            row_index = p[8]
             url1 = p[1]
             url2 = p[4]
-            old_p1_current = p[2] # قیمت فعلی قبلی
+            old_p1_current = p[2]
             
             try:
                 p1_current, p1_old = extract_kala_data(url1)
