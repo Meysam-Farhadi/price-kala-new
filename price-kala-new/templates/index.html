@@ -23,9 +23,12 @@
         .product-title { font-weight: bold; color: #1f2937; font-size: 0.95rem; flex: 1; margin-left: 10px; }
         .site-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; margin-bottom: 6px; }
         .site-name { font-weight: bold; width: 80px; }
-        .price-values { display: flex; gap: 15px; flex: 1; justify-content: flex-end; }
-        .price-current { color: #166534; font-weight: bold; }
+        .price-values { display: flex; gap: 15px; flex: 1; justify-content: flex-end; align-items: center; }
+        
+        /* استایل اصلاح شده برای قیمت‌ها */
+        .price-current { color: #166534; font-weight: bold; font-size: 1rem; }
         .price-old { color: #ef4444; text-decoration: line-through; font-size: 0.8rem; }
+        
         .action-btn { background: #f59e0b; color: white; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; width: 100%; }
         .loading { text-align: center; margin-top: 20px; display: none; }
     </style>
@@ -44,7 +47,7 @@
             <button class="btn-update-all" onclick="updateAll()" id="updateAllBtn">🔄 به‌روزرسانی همه محصولات</button>
         </div>
 
-        <div id="loading" class="loading">در حال پردازش... ⏳ (ممکن است چند دقیقه طول بکشد)</div>
+        <div id="loading" class="loading">در حال پردازش... ⏳</div>
         
         <div id="productList"></div>
     </div>
@@ -57,7 +60,9 @@
             list.innerHTML = '';
             if (data.products) {
                 data.products.forEach((p, index) => {
+                    // p[0]=name, p[1]=url1, p[2]=price1_current, p[3]=price1_old, p[4]=url2, p[5]=price2_current, p[6]=price2_old
                     const fmt = (val) => (!val || val === '' || isNaN(val)) ? '-' : Number(val).toLocaleString('fa-IR');
+                    
                     const card = document.createElement('div');
                     card.className = 'product-card';
                     card.innerHTML = `
@@ -125,20 +130,17 @@
             }
         }
 
-        // تابع جدید برای به‌روزرسانی همه
         async function updateAll() {
             const btn = document.getElementById('updateAllBtn');
             btn.disabled = true;
             document.getElementById('loading').style.display = 'block';
-
             try {
                 const res = await fetch('/update-all', { method: 'POST' });
                 const data = await res.json();
-                
                 if (data.status === 'completed') {
                     alert('همه محصولات با موفقیت به‌روزرسانی شدند!');
                 } else {
-                    alert('خطا در به‌روزرسانی گروهی: ' + (data.error || 'نامشخص'));
+                    alert('خطا: ' + (data.error || 'نامشخص'));
                 }
                 await loadProducts();
             } catch (error) {
