@@ -8,12 +8,16 @@
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; padding: 16px; margin: 0; }
         .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
         h1 { text-align: center; color: #1f2937; font-size: 1.2rem; margin-bottom: 20px; }
-        .input-group { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        
+        .input-group { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
         input { flex: 1; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; min-width: 200px; direction: ltr; font-size: 0.9rem; }
         button { padding: 12px 20px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
         button:hover { background: #2563eb; }
         button:disabled { background: #9ca3af; }
         
+        .search-box { margin-bottom: 20px; }
+        .search-box input { width: 100%; box-sizing: border-box; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 1rem; }
+
         .main-actions { display: flex; gap: 10px; margin-bottom: 20px; }
         .btn-update-all { background: #10b981; flex: 1; }
         .btn-update-all:hover { background: #059669; }
@@ -21,11 +25,16 @@
         .product-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
         .product-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; font-size: 0.85rem; color: #6b7280; }
         .product-title { font-weight: bold; color: #1f2937; font-size: 0.95rem; flex: 1; margin-left: 10px; }
+        
+        .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; color: white; }
+        .status-new { background: #3b82f6; }
+        .status-up { background: #ef4444; }
+        .status-down { background: #10b981; }
+        .status-same { background: #9ca3af; }
+
         .site-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; margin-bottom: 6px; }
         .site-name { font-weight: bold; width: 80px; }
         .price-values { display: flex; gap: 15px; flex: 1; justify-content: flex-end; align-items: center; }
-        
-        /* استایل اصلاح شده برای قیمت‌ها */
         .price-current { color: #166534; font-weight: bold; font-size: 1rem; }
         .price-old { color: #ef4444; text-decoration: line-through; font-size: 0.8rem; }
         
@@ -43,6 +52,11 @@
             <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
         </div>
 
+        <!-- فیلد جستجو -->
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 جستجوی نام محصول..." oninput="filterProducts()">
+        </div>
+
         <div class="main-actions">
             <button class="btn-update-all" onclick="updateAll()" id="updateAllBtn">🔄 به‌روزرسانی همه محصولات</button>
         </div>
@@ -53,41 +67,72 @@
     </div>
 
     <script>
+        let allProducts = []; // ذخیره همه محصولات برای فیلتر کردن
+
         async function loadProducts() {
             const res = await fetch('/get-products');
             const data = await res.json();
+            allProducts = data.products || [];
+            renderProducts(allProducts);
+        }
+
+        // تابع جدید برای رندر کردن محصولات (با قابلیت فیلتر)
+        function renderProducts(products) {
             const list = document.getElementById('productList');
             list.innerHTML = '';
-            if (data.products) {
-                data.products.forEach((p, index) => {
-                    // p[0]=name, p[1]=url1, p[2]=price1_current, p[3]=price1_old, p[4]=url2, p[5]=price2_current, p[6]=price2_old
-                    const fmt = (val) => (!val || val === '' || isNaN(val)) ? '-' : Number(val).toLocaleString('fa-IR');
-                    
-                    const card = document.createElement('div');
-                    card.className = 'product-card';
-                    card.innerHTML = `
-                        <div class="product-header">
-                            <span class="product-title">${p[0] || 'محصول ' + (index + 1)}</span>
-                        </div>
-                        <div class="site-row">
-                            <span class="site-name">کالا ۹۸:</span>
-                            <div class="price-values">
-                                <span class="price-current">${fmt(p[2])}</span>
-                                <span class="price-old">${fmt(p[3])}</span>
-                            </div>
-                        </div>
-                        <div class="site-row">
-                            <span class="site-name">باسلام:</span>
-                            <div class="price-values">
-                                <span class="price-current">${fmt(p[5])}</span>
-                                <span class="price-old">${fmt(p[6])}</span>
-                            </div>
-                        </div>
-                        <button class="action-btn" onclick="updateProduct(${p[7]}, '${p[1]}', '${p[4]}')">🔄 به‌روزرسانی این محصول</button>
-                    `;
-                    list.appendChild(card);
-                });
+            
+            if (products.length === 0) {
+                list.innerHTML = '<p style="text-align:center; color:#6b7280;">محصولی یافت نشد.</p>';
+                return;
             }
+
+            products.forEach((p, index) => {
+                // p[0]=name, p[1]=url1, p[2]=price1_current, p[3]=price1_old, p[4]=url2, p[5]=price2_current, p[6]=price2_old, p[7]=status, p[8]=rowIndex
+                const fmt = (val) => (!val || val === '' || isNaN(val)) ? '-' : Number(val).toLocaleString('fa-IR');
+                
+                // تعیین رنگ و متن برای وضعیت
+                let statusText = p[7] || 'جدید';
+                let statusClass = 'status-new';
+                if (statusText === 'افزایش') statusClass = 'status-up';
+                else if (statusText === 'کاهش') statusClass = 'status-down';
+                else if (statusText === 'بدون تغییر') statusClass = 'status-same';
+
+                const card = document.createElement('div');
+                card.className = 'product-card';
+                card.innerHTML = `
+                    <div class="product-header">
+                        <span class="product-title">${p[0] || 'محصول ' + (index + 1)}</span>
+                        <span class="status-badge ${statusClass}">${statusText}</span>
+                    </div>
+                    <div class="site-row">
+                        <span class="site-name">کالا ۹۸:</span>
+                        <div class="price-values">
+                            <span class="price-current">${fmt(p[2])}</span>
+                            <span class="price-old">${fmt(p[3])}</span>
+                        </div>
+                    </div>
+                    <div class="site-row">
+                        <span class="site-name">باسلام:</span>
+                        <div class="price-values">
+                            <span class="price-current">${fmt(p[5])}</span>
+                            <span class="price-old">${fmt(p[6])}</span>
+                        </div>
+                    </div>
+                    <button class="action-btn" onclick="updateProduct(${p[8]}, '${p[1]}', '${p[4]}', ${p[2]}, ${p[5]})">🔄 به‌روزرسانی این محصول</button>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        // تابع جستجو
+        function filterProducts() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            if (!query) {
+                renderProducts(allProducts);
+                return;
+            }
+            const filtered = allProducts.filter(p => (p[0] || '').toLowerCase().includes(query));
+            renderProducts(filtered);
         }
 
         async function addProduct() {
@@ -114,13 +159,13 @@
             }
         }
 
-        async function updateProduct(rowIndex, url1, url2) {
+        async function updateProduct(rowIndex, url1, url2, old_p1, old_p2) {
             document.getElementById('loading').style.display = 'block';
             try {
                 await fetch('/update-product', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({url1: url1, url2: url2, rowIndex: rowIndex})
+                    body: JSON.stringify({url1: url1, url2: url2, rowIndex: rowIndex, old_p1_current: old_p1, old_p2_current: old_p2})
                 });
                 await loadProducts();
             } catch (error) {
