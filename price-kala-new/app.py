@@ -73,17 +73,16 @@ def compare_prices():
         elif p2_current < p1_current: cheaper = 'site2'
 
         if SHEET_URL:
-            # اطمینان از اینکه قیمت یک عدد است و خالی نیست
-            price2_old_to_save = int(p2_old) if p2_old is not None else 0
-            
             payload = {
                 'action': 'add',
                 'name': name2,
                 'site1': url1,
+                'price1_current': p1_current,
+                'price1_old': p1_old,
                 'site2': url2,
-                'price2_old': price2_old_to_save
+                'price2_current': p2_current,
+                'price2_old': p2_old
             }
-            print("SENDING TO SHEET:", payload) # برای دیباگ
             requests.post(SHEET_URL, json=payload)
 
         return jsonify({
