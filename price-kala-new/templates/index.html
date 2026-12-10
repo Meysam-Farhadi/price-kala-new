@@ -3,133 +3,118 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مقایسه قیمت کالا ۹۸ و باسلام</title>
+    <title>مدیریت مقایسه قیمت</title>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; display: flex; justify-content: center; min-height: 100vh; }
-        .container { background: white; padding: 24px; border-radius: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 600px; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; padding: 16px; margin: 0; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
         h1 { text-align: center; color: #1f2937; font-size: 1.2rem; margin-bottom: 20px; }
-        .input-group { margin-bottom: 15px; }
-        label { display: block; margin-bottom: 5px; font-weight: bold; color: #4b5563; font-size: 0.9rem; }
-        input[type="text"] { width: 100%; padding: 12px; border: 1.5px solid #d1d5db; border-radius: 10px; box-sizing: border-box; direction: ltr; text-align: left; font-size: 0.9rem; }
-        button { width: 100%; padding: 14px; background: #3b82f6; color: white; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .input-group { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        input { flex: 1; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; min-width: 200px; direction: ltr; font-size: 0.9rem; }
+        button { padding: 12px 20px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
+        button:hover { background: #2563eb; }
         button:disabled { background: #9ca3af; }
-        .results-container { display: none; margin-top: 24px; border-top: 1px solid #e5e7eb; padding-top: 20px; }
-        .product-title { text-align: center; font-size: 1.1rem; font-weight: bold; color: #1f2937; margin-bottom: 20px; background: #eff6ff; padding: 10px; border-radius: 8px; }
-        .site-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
-        .site-title { font-weight: bold; color: #1f2937; margin-bottom: 12px; text-align: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
-        .price-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.95rem; }
-        .price-value { font-weight: bold; direction: ltr; }
-        .original-price { text-decoration: line-through; color: #ef4444; }
-        .final-price { color: #166534; font-size: 1.1rem; }
-        .cheaper-badge { background: #10b981; color: white; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; margin-right: 5px; }
-        .error-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 15px; border-radius: 10px; margin-top: 20px; display: none; text-align: center; }
-        .loading { text-align: center; color: #6b7280; margin-top: 20px; display: none; }
+        .product-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
+        .product-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; font-size: 0.85rem; color: #6b7280; }
+        .product-title { font-weight: bold; color: #1f2937; font-size: 0.95rem; flex: 1; margin-left: 10px; }
+        .site-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; margin-bottom: 6px; }
+        .site-name { font-weight: bold; width: 80px; }
+        .price-values { display: flex; gap: 15px; flex: 1; justify-content: flex-end; }
+        .price-current { color: #166534; font-weight: bold; }
+        .price-old { color: #ef4444; text-decoration: line-through; font-size: 0.8rem; }
+        .action-btn { background: #f59e0b; color: white; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; width: 100%; }
+        .loading { text-align: center; margin-top: 20px; display: none; }
+        .error-msg { color: #ef4444; font-size: 0.8rem; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>⚖️ مقایسه قیمت کالا ۹۸ و باسلام</h1>
-        
+        <h1>📊 مدیریت مقایسه قیمت</h1>
         <div class="input-group">
-            <label>لینک سایت اول (کالا ۹۸):</label>
-            <input type="text" id="url1" placeholder="https://kala0098.com/product/..." dir="ltr">
+            <input type="text" id="url1" placeholder="لینک کالا ۹۸" dir="ltr">
+            <input type="text" id="url2" placeholder="لینک باسلام" dir="ltr">
+            <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
         </div>
-        <div class="input-group">
-            <label>لینک سایت دوم (باسلام):</label>
-            <input type="text" id="url2" placeholder="https://basalam.com/.../product/..." dir="ltr">
-        </div>
-        
-        <button id="compareBtn" onclick="comparePrices()">مقایسه قیمت‌ها</button>
-
-        <div id="loading" class="loading">در حال دریافت و مقایسه اطلاعات... ⏳</div>
-        <div id="errorBox" class="error-box"></div>
-
-        <div id="resultsContainer" class="results-container">
-            <div class="product-title" id="productName"></div>
-            
-            <div class="site-card">
-                <div class="site-title">کالا ۹۸</div>
-                <div class="price-row">
-                    <span>قیمت اصلی:</span>
-                    <span class="price-value original-price" id="site1_old">-</span>
-                </div>
-                <div class="price-row">
-                    <span>قیمت نهایی:</span>
-                    <span class="price-value final-price" id="site1_current">-</span>
-                </div>
-            </div>
-
-            <div class="site-card">
-                <div class="site-title">باسلام</div>
-                <div class="price-row">
-                    <span>قیمت اصلی:</span>
-                    <span class="price-value original-price" id="site2_old">-</span>
-                </div>
-                <div class="price-row">
-                    <span>قیمت نهایی:</span>
-                    <span class="price-value final-price" id="site2_current">-</span>
-                </div>
-            </div>
-        </div>
+        <div id="loading" class="loading">در حال پردازش... ⏳</div>
+        <div id="productList"></div>
     </div>
 
     <script>
-        async function comparePrices() {
-            const url1 = document.getElementById('url1').value.trim();
-            const url2 = document.getElementById('url2').value.trim();
-            const compareBtn = document.getElementById('compareBtn');
-            const loading = document.getElementById('loading');
-            const errorBox = document.getElementById('errorBox');
-            const resultsContainer = document.getElementById('resultsContainer');
-
-            if (!url1 || !url2) { alert('لطفاً هر دو لینک را وارد کنید.'); return; }
-
-            compareBtn.disabled = true;
-            loading.style.display = 'block';
-            errorBox.style.display = 'none';
-            resultsContainer.style.display = 'none';
-
-            try {
-                const response = await fetch('/compare', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ url1: url1, url2: url2 })
+        async function loadProducts() {
+            const res = await fetch('/get-products');
+            const data = await res.json();
+            const list = document.getElementById('productList');
+            list.innerHTML = '';
+            if (data.products) {
+                data.products.forEach((p, index) => {
+                    const fmt = (val) => (!val || val === '' || isNaN(val)) ? '-' : Number(val).toLocaleString('fa-IR');
+                    const card = document.createElement('div');
+                    card.className = 'product-card';
+                    card.innerHTML = `
+                        <div class="product-header">
+                            <span class="product-title">${p[0] || 'محصول ' + (index + 1)}</span>
+                        </div>
+                        <div class="site-row">
+                            <span class="site-name">کالا ۹۸:</span>
+                            <div class="price-values">
+                                <span class="price-current">${fmt(p[2])}</span>
+                                <span class="price-old">${fmt(p[3])}</span>
+                            </div>
+                        </div>
+                        <div class="site-row">
+                            <span class="site-name">باسلام:</span>
+                            <div class="price-values">
+                                <span class="price-current">${fmt(p[5])}</span>
+                                <span class="price-old">${fmt(p[6])}</span>
+                            </div>
+                        </div>
+                        <button class="action-btn" onclick="updateProduct(${p[7]}, '${p[1]}', '${p[4]}')">🔄 به‌روزرسانی قیمت</button>
+                    `;
+                    list.appendChild(card);
                 });
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.error || 'خطای ناشناخته');
-                }
-
-                // نمایش نام محصول
-                document.getElementById('productName').textContent = data.name;
-
-                // نمایش قیمت‌ها
-                document.getElementById('site1_old').textContent = data.site1.old ? data.site1.old.toLocaleString('fa-IR') + ' تومان' : '-';
-                document.getElementById('site1_current').textContent = data.site1.current.toLocaleString('fa-IR') + ' تومان';
-                
-                document.getElementById('site2_old').textContent = data.site2.old ? data.site2.old.toLocaleString('fa-IR') + ' تومان' : '-';
-                document.getElementById('site2_current').textContent = data.site2.current.toLocaleString('fa-IR') + ' تومان';
-
-                // اعمال نشان ارزان‌تر
-                document.querySelectorAll('.cheaper-badge').forEach(el => el.remove());
-                if (data.cheaper === 'site1') {
-                    document.getElementById('site1_current').insertAdjacentHTML('beforebegin', '<span class="cheaper-badge">ارزان‌تر</span>');
-                } else if (data.cheaper === 'site2') {
-                    document.getElementById('site2_current').insertAdjacentHTML('beforebegin', '<span class="cheaper-badge">ارزان‌تر</span>');
-                }
-
-                resultsContainer.style.display = 'block';
-
-            } catch (error) {
-                errorBox.textContent = 'خطا: ' + error.message;
-                errorBox.style.display = 'block';
-            } finally {
-                compareBtn.disabled = false;
-                loading.style.display = 'none';
             }
         }
+
+        async function addProduct() {
+            const u1 = document.getElementById('url1').value.trim();
+            const u2 = document.getElementById('url2').value.trim();
+            const btn = document.getElementById('addBtn');
+            if (!u1 || !u2) return alert('لطفاً هر دو لینک را وارد کنید');
+            btn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            try {
+                await fetch('/compare', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({url1: u1, url2: u2})
+                });
+                document.getElementById('url1').value = '';
+                document.getElementById('url2').value = '';
+                await loadProducts();
+            } catch (error) {
+                alert('خطا: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        async function updateProduct(rowIndex, url1, url2) {
+            document.getElementById('loading').style.display = 'block';
+            try {
+                await fetch('/update-product', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({url1: url1, url2: url2, rowIndex: rowIndex})
+                });
+                await loadProducts();
+            } catch (error) {
+                alert('خطا در به‌روزرسانی: ' + error.message);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        loadProducts();
     </script>
 </body>
 </html>
