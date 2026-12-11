@@ -12,60 +12,77 @@
     <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/main/icon.png">
 
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; padding: 16px; margin: 0; display: flex; flex-direction: column; min-height: 100vh; }
-        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; box-sizing: border-box; position: relative; padding-bottom: 60px; }
+        /* --- استایل‌های عمومی --- */
+        :root { --primary: #0f172a; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --accent: #3b82f6; --success: #10b981; --danger: #ef4444; --border: #e2e8f0; }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg); color: var(--text); margin: 0; padding: 16px; display: flex; flex-direction: column; min-height: 100vh; }
         
         .header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; }
         .header img { width: 40px; height: 40px; border-radius: 8px; }
         .header h1 { color: #1f2937; font-size: 1.2rem; margin: 0; }
 
-        .input-group { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
-        input { flex: 1; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; min-width: 200px; direction: ltr; font-size: 0.9rem; }
-        button { padding: 12px 20px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
-        button:hover { background: #2563eb; }
-        button:disabled { background: #9ca3af; }
+        /* --- استایل تب‌ها --- */
+        .tab-container { display: flex; background: #e2e8f0; padding: 4px; border-radius: 12px; margin-bottom: 16px; }
+        .tab-btn { flex: 1; padding: 10px; text-align: center; font-size: 0.85rem; font-weight: bold; color: #64748b; border: none; background: transparent; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; }
+        .tab-btn.active { background: var(--card); color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
         
+        .tab-content { display: none; animation: fadeIn 0.3s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- استایل‌های برنامه مقایسه قیمت (تب اول) --- */
         .filter-search-group { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
         .search-box { flex: 2; min-width: 200px; }
         .search-box input { width: 100%; box-sizing: border-box; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 1rem; }
-        
         .filter-box { flex: 1; min-width: 150px; }
         .filter-box select { width: 100%; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 0.9rem; background: white; cursor: pointer; }
-
         .main-actions { display: flex; gap: 10px; margin-bottom: 20px; }
         .btn-update-all { background: #10b981; flex: 1; }
         .btn-update-all:hover { background: #059669; }
-
         .product-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
         .product-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; font-size: 0.85rem; color: #6b7280; }
-        
         .title-container { display: flex; align-items: center; flex: 1; margin-left: 10px; }
         .product-title { font-weight: bold; color: #1f2937; font-size: 0.95rem; flex: 1; }
         .copy-btn { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1rem; opacity: 0.6; transition: opacity 0.2s; color: #1f2937; }
         .copy-btn:active { opacity: 1; transform: scale(1.2); }
-        
         .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; color: white; }
         .status-new { background: #3b82f6; }
         .status-up { background: #ef4444; }
         .status-down { background: #10b981; }
         .status-same { background: #9ca3af; }
         .status-unavailable { background: #f59e0b; }
-
         .site-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; margin-bottom: 6px; }
-        /* استایل لینک شدن نام سایت */
         .site-name { font-weight: bold; width: 80px; text-decoration: none; color: #3b82f6; }
         .site-name:hover { text-decoration: underline; }
-        
         .price-values { display: flex; gap: 15px; flex: 1; justify-content: flex-end; align-items: center; }
         .price-current { color: #166534; font-weight: bold; font-size: 1rem; }
         .price-old { color: #ef4444; text-decoration: line-through; font-size: 0.8rem; }
         .price-na { color: #ef4444; font-weight: bold; }
-        
         .action-btn { background: #f59e0b; color: white; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; width: 100%; }
         .loading { text-align: center; margin-top: 20px; display: none; }
 
-        .footer { text-align: center; font-size: 0.8rem; color: #9ca3af; padding: 15px 0; position: absolute; bottom: 0; left: 0; width: 100%; border-top: 1px solid #e5e7eb; }
+        /* --- استایل‌های ماشین‌حساب‌ها (تب دوم و سوم) --- */
+        .card { background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 16px; border: 1px solid var(--border); }
+        .form-group { margin-bottom: 16px; }
+        label { display: block; margin-bottom: 8px; font-size: 0.9rem; font-weight: 600; color: #475569; }
+        input { width: 100%; padding: 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 1rem; outline: none; transition: border 0.2s; direction: ltr; text-align: left; background: #f8fafc; font-family: monospace; letter-spacing: 1px;}
+        input:focus { border-color: var(--accent); background: #fff; }
+        
+        .results { display: none; margin-top: 10px; }
+        .result-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.95rem; }
+        .result-row:last-child { border-bottom: none; }
+        .result-value { font-weight: bold; direction: ltr; }
+        .success { color: var(--success); }
+        .divider { height: 1px; background: var(--border); margin: 16px 0; border-style: dashed; }
+        
+        .suggestion-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+        .suggestion-header { font-size: 0.9rem; font-weight: bold; color: #166534; margin-bottom: 10px; border-bottom: 1px solid #bbf7d0; padding-bottom: 6px; }
+        .suggestion-row { display: flex; justify-content: space-between; font-size: 0.85rem; color: #334155; margin-bottom: 6px; }
+        .suggestion-row:last-child { margin-bottom: 0; }
+        .profit-row { font-weight: bold; color: var(--success); font-size: 0.9rem; margin-top: 8px; padding-top: 6px; border-top: 1px dashed #bbf7d0; }
 
+        /* --- استایل فوتر و Toast --- */
+        .footer { text-align: center; font-size: 0.8rem; color: #9ca3af; padding: 15px 0; margin-top: auto; border-top: 1px solid #e5e7eb; }
         #toast { visibility: hidden; min-width: 200px; background-color: #10b981; color: #fff; text-align: center; border-radius: 30px; padding: 12px; position: fixed; z-index: 9999; left: 50%; bottom: 30px; transform: translateX(-50%); font-size: 0.9rem; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transition: opacity 0.3s, bottom 0.3s; }
         #toast.show { visibility: visible; opacity: 1; bottom: 50px; }
     </style>
@@ -73,59 +90,154 @@
 <body>
     <div class="container">
         <div class="header">
-            <img src="https://img.filo.ir/49650615783183/filo_purple-wallet-with-green-banknotes-and-gold-coins-with_68304720_480w.jpg" alt="Kaline Shop">
+            <img src="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/main/icon.png" alt="Kaline Shop">
             <h1>Kaline Shop</h1>
         </div>
-        
-        <div class="input-group">
-            <input type="text" id="url1" placeholder="لینک کالا ۹۸" dir="ltr">
-            <input type="text" id="url2" placeholder="لینک باسلام" dir="ltr">
-            <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
+
+        <!-- نوار تب‌ها -->
+        <div class="tab-container">
+            <button class="tab-btn active" onclick="openTab(event, 'tab-compare')">📊 مقایسه قیمت</button>
+            <button class="tab-btn" onclick="openTab(event, 'tab-calculator')">🧮 ماشین‌حساب</button>
+            <button class="tab-btn" onclick="openTab(event, 'tab-discount')">🏷️ محاسبه تخفیف</button>
         </div>
 
-        <div class="filter-search-group">
-            <div class="search-box">
-                <input type="text" id="searchInput" placeholder="🔍 جستجوی نام محصول..." oninput="applyFilters()">
+        <!-- تب اول: مقایسه قیمت -->
+        <div id="tab-compare" class="tab-content active">
+            <div class="input-group">
+                <input type="text" id="url1" placeholder="لینک کالا ۹۸" dir="ltr">
+                <input type="text" id="url2" placeholder="لینک باسلام" dir="ltr">
+                <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
             </div>
-            <div class="filter-box">
-                <select id="statusFilter" onchange="applyFilters()">
-                    <option value="all">همه وضعیت‌ها</option>
-                    <option value="بدون تغییر">بدون تغییر</option>
-                    <option value="افزایش">افزایش قیمت</option>
-                    <option value="کاهش">کاهش قیمت</option>
-                    <option value="ناموجود">ناموجود</option>
-                    <option value="جدید">محصولات جدید</option>
-                </select>
+
+            <div class="filter-search-group">
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="🔍 جستجوی نام محصول..." oninput="applyFilters()">
+                </div>
+                <div class="filter-box">
+                    <select id="statusFilter" onchange="applyFilters()">
+                        <option value="all">همه وضعیت‌ها</option>
+                        <option value="بدون تغییر">بدون تغییر</option>
+                        <option value="افزایش">افزایش قیمت</option>
+                        <option value="کاهش">کاهش قیمت</option>
+                        <option value="ناموجود">ناموجود</option>
+                        <option value="جدید">محصولات جدید</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="main-actions">
+                <button class="btn-update-all" onclick="updateAll()" id="updateAllBtn">🔄 به‌روزرسانی همه محصولات</button>
+            </div>
+
+            <div id="loading" class="loading">در حال پردازش... ⏳</div>
+            
+            <div id="productList"></div>
+        </div>
+
+        <!-- تب دوم: ماشین‌حساب قیمت سر‌به‌سر -->
+        <div id="tab-calculator" class="tab-content">
+            <div class="card">
+                <div class="form-group">
+                    <label>💰 مبلغ خرید کالا (تومان)</label>
+                    <input type="text" id="buyPrice" placeholder="مثلاً 1,000,000" inputmode="numeric" oninput="formatInput(this)">
+                </div>
+                <div class="form-group">
+                    <label>📉 درصد کارمزد پلتفرم باسلام (%)</label>
+                    <input type="text" id="feePercent" placeholder="مثلاً 4" inputmode="decimal" oninput="calculate()">
+                </div>
+            </div>
+
+            <div class="card results" id="results">
+                <div class="result-row" style="background: #eff6ff; padding: 16px; border-radius: 10px; margin-bottom: 16px; border: none;">
+                    <span style="font-weight: bold; color: #1e3a8a; display: flex; align-items: center;">
+                        قیمت فروش (سر‌به‌سر):
+                        <button class="copy-btn" onclick="copyToClipboard('outCurrentPrice')" title="کپی مبلغ">📋</button>
+                    </span>
+                    <span class="result-value" style="color: #1e3a8a; font-size: 1.2rem;" id="outCurrentPrice">0</span>
+                </div>
+                <div class="result-row">
+                    <span>کارمزدی که سایت کسر می‌کند:</span>
+                    <span class="result-value" style="color: var(--danger);" id="outFeeCut">0</span>
+                </div>
+                <div class="result-row">
+                    <span>مبلغ خالصی که به شما می‌رسد:</span>
+                    <span class="result-value success" id="outProfit">0</span>
+                </div>
+                <div class="divider"></div>
+                <div style="font-size: 0.9rem; font-weight: bold; color: #1e293b; margin-bottom: 12px;">💡 سه پیشنهاد برای افزایش سود (با همان کارمزد):</div>
+                <div id="suggestions-container"></div>
             </div>
         </div>
 
-        <div class="main-actions">
-            <button class="btn-update-all" onclick="updateAll()" id="updateAllBtn">🔄 به‌روزرسانی همه محصولات</button>
-        </div>
+        <!-- تب سوم: محاسبه تخفیف -->
+        <div id="tab-discount" class="tab-content">
+            <div class="card">
+                <div class="form-group">
+                    <label>🎯 مبلغ نهایی (پس از تخفیف)</label>
+                    <input type="text" id="targetPrice" placeholder="مثلاً 1,000,000" inputmode="numeric" oninput="formatTargetInput(this)">
+                </div>
+                <div class="form-group">
+                    <label>🏷️ درصد تخفیف (%)</label>
+                    <input type="text" id="discountPercent" placeholder="مثلاً 20" inputmode="decimal" oninput="calculateDiscount()">
+                </div>
+            </div>
 
-        <div id="loading" class="loading">در حال پردازش... ⏳</div>
-        
-        <div id="productList"></div>
+            <div class="card results" id="discountResults">
+                <div class="result-row" style="background: #fef2f2; padding: 16px; border-radius: 10px; margin-bottom: 16px; border: none;">
+                    <span style="font-weight: bold; color: #991b1b; display: flex; align-items: center;">
+                        قیمت اولیه (روی برچسب):
+                        <button class="copy-btn" onclick="copyToClipboard('outOriginalPrice')" title="کپی مبلغ">📋</button>
+                    </span>
+                    <span class="result-value" style="color: #991b1b; font-size: 1.2rem;" id="outOriginalPrice">0</span>
+                </div>
+                <div class="result-row">
+                    <span>مبلغی که تخفیف می‌خورد:</span>
+                    <span class="result-value" style="color: var(--success);" id="outDiscountAmount">0</span>
+                </div>
+                <div class="result-row">
+                    <span>درصد تخفیف اعمال شده:</span>
+                    <span class="result-value" id="outDiscountPercent">0</span>
+                </div>
+            </div>
+        </div>
 
         <div class="footer">
             Power By : Meysam Farhadi
         </div>
     </div>
 
-    <div id="toast">نام محصول کپی شد! ✅</div>
+    <div id="toast">مبلغ با موفقیت کپی شد! ✅</div>
 
     <script>
-        let allProducts = [];
+        // --- اسکریپت مدیریت تب‌ها ---
+        function openTab(evt, tabName) {
+            let tabContents = document.getElementsByClassName("tab-content");
+            for (let i = 0; i < tabContents.length; i++) {
+                tabContents[i].classList.remove("active");
+            }
+            let tabBtns = document.getElementsByClassName("tab-btn");
+            for (let i = 0; i < tabBtns.length; i++) {
+                tabBtns[i].classList.remove("active");
+            }
+            document.getElementById(tabName).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
 
-        function copyToClipboard(text) {
+        // --- اسکریپت‌های مشترک (کپی، Toast، تبدیل اعداد) ---
+        function convertToEnglishDigits(str) {
+            str = str.toString();
+            return str.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+                      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+        }
+
+        function copyToClipboard(elementId) {
+            let textToCopy = document.getElementById(elementId).innerText;
+            textToCopy = textToCopy.replace(" تومان", "").trim();
+            textToCopy = convertToEnglishDigits(textToCopy);
             if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(text).then(() => {
-                    showToast();
-                }).catch(err => {
-                    fallbackCopy(text);
-                });
+                navigator.clipboard.writeText(textToCopy).then(() => showToast()).catch(err => fallbackCopy(textToCopy));
             } else {
-                fallbackCopy(text);
+                fallbackCopy(textToCopy);
             }
         }
 
@@ -137,12 +249,7 @@
             document.body.appendChild(textArea);
             textArea.focus();
             textArea.select();
-            try {
-                document.execCommand('copy');
-                showToast();
-            } catch (err) {
-                alert('کپی نشد، لطفاً دستی انتخاب کنید.');
-            }
+            try { document.execCommand('copy'); showToast(); } catch (err) { alert('کپی نشد.'); }
             document.body.removeChild(textArea);
         }
 
@@ -152,45 +259,40 @@
             setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 2500);
         }
 
+        function formatMoneyEnglish(amount) {
+            if (isNaN(amount) || amount === Infinity) return "-";
+            return Math.round(amount).toLocaleString('en-US') + " تومان";
+        }
+
+        // --- اسکریپت‌های تب اول (مقایسه قیمت) ---
+        let allProducts = [];
         async function loadProducts() {
-            const res = await fetch('/get-products');
-            const data = await res.json();
-            allProducts = data.products || [];
-            applyFilters();
+            try {
+                const res = await fetch('/get-products');
+                const data = await res.json();
+                allProducts = data.products || [];
+                applyFilters();
+            } catch (e) { console.error(e); }
         }
 
         function applyFilters() {
             const query = document.getElementById('searchInput').value.trim().toLowerCase();
             const statusFilter = document.getElementById('statusFilter').value;
-
             let filtered = allProducts;
-
-            if (query) {
-                filtered = filtered.filter(p => (p[0] || '').toLowerCase().includes(query));
-            }
-
-            if (statusFilter !== 'all') {
-                filtered = filtered.filter(p => (p[7] || 'جدید') === statusFilter);
-            }
-
+            if (query) filtered = filtered.filter(p => (p[0] || '').toLowerCase().includes(query));
+            if (statusFilter !== 'all') filtered = filtered.filter(p => (p[7] || 'جدید') === statusFilter);
             renderProducts(filtered);
         }
 
         function renderProducts(products) {
             const list = document.getElementById('productList');
             list.innerHTML = '';
-            
             if (products.length === 0) {
                 list.innerHTML = '<p style="text-align:center; color:#6b7280;">محصولی یافت نشد.</p>';
                 return;
             }
-
             products.forEach((p, index) => {
-                const fmt = (val) => {
-                    if (!val || val === '' || val == 0 || isNaN(val)) return '<span class="price-na">ناموجود</span>';
-                    return Number(val).toLocaleString('fa-IR');
-                };
-                
+                const fmt = (val) => (!val || val === '' || val == 0 || isNaN(val)) ? '<span class="price-na">ناموجود</span>' : Number(val).toLocaleString('fa-IR');
                 let statusText = p[7] || 'جدید';
                 let statusClass = 'status-new';
                 if (statusText === 'افزایش') statusClass = 'status-up';
@@ -200,7 +302,6 @@
 
                 const productName = p[0] || 'محصول ' + (index + 1);
                 const safeProductName = productName.replace(/'/g, "\\'");
-                
                 const url1 = p[1];
                 const url2 = p[4];
 
@@ -210,7 +311,7 @@
                     <div class="product-header">
                         <div class="title-container">
                             <span class="product-title">${productName}</span>
-                            <button class="copy-btn" onclick="copyToClipboard('${safeProductName}')" title="کپی نام محصول">📋</button>
+                            <button class="copy-btn" onclick="copyToClipboardText('${safeProductName}')" title="کپی نام محصول">📋</button>
                         </div>
                         <span class="status-badge ${statusClass}">${statusText}</span>
                     </div>
@@ -234,44 +335,33 @@
             });
         }
 
+        function copyToClipboardText(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => showToast()).catch(err => fallbackCopy(text));
+            } else { fallbackCopy(text); }
+        }
+
         async function addProduct() {
             const u1 = document.getElementById('url1').value.trim();
             const u2 = document.getElementById('url2').value.trim();
-            const btn = document.getElementById('addBtn');
             if (!u1 || !u2) return alert('لطفاً هر دو لینک را وارد کنید');
+            const btn = document.getElementById('addBtn');
             btn.disabled = true;
             document.getElementById('loading').style.display = 'block';
             try {
-                await fetch('/compare', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({url1: u1, url2: u2})
-                });
+                await fetch('/compare', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url1: u1, url2: u2}) });
                 document.getElementById('url1').value = '';
                 document.getElementById('url2').value = '';
                 await loadProducts();
-            } catch (error) {
-                alert('خطا: ' + error.message);
-            } finally {
-                btn.disabled = false;
-                document.getElementById('loading').style.display = 'none';
-            }
+            } catch (error) { alert('خطا: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
         }
 
         async function updateProduct(rowIndex, url1, url2, old_p1, old_p2) {
             document.getElementById('loading').style.display = 'block';
             try {
-                await fetch('/update-product', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({url1: url1, url2: url2, rowIndex: rowIndex, old_p1_current: old_p1, old_p2_current: old_p2})
-                });
+                await fetch('/update-product', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url1: url1, url2: url2, rowIndex: rowIndex, old_p1_current: old_p1, old_p2_current: old_p2}) });
                 await loadProducts();
-            } catch (error) {
-                alert('خطا در به‌روزرسانی: ' + error.message);
-            } finally {
-                document.getElementById('loading').style.display = 'none';
-            }
+            } catch (error) { alert('خطا در به‌روزرسانی: ' + error.message); } finally { document.getElementById('loading').style.display = 'none'; }
         }
 
         async function updateAll() {
@@ -281,20 +371,92 @@
             try {
                 const res = await fetch('/update-all', { method: 'POST' });
                 const data = await res.json();
-                if (data.status === 'completed') {
-                    alert('همه محصولات با موفقیت به‌روزرسانی شدند!');
-                } else {
-                    alert('خطا: ' + (data.error || 'نامشخص'));
-                }
+                if (data.status === 'completed') alert('همه محصولات به‌روزرسانی شدند!');
+                else alert('خطا: ' + (data.error || 'نامشخص'));
                 await loadProducts();
-            } catch (error) {
-                alert('خطای شبکه: ' + error.message);
-            } finally {
-                btn.disabled = false;
-                document.getElementById('loading').style.display = 'none';
-            }
+            } catch (error) { alert('خطای شبکه: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
         }
 
+        // --- اسکریپت‌های تب دوم (ماشین‌حساب) ---
+        function formatInput(input) {
+            let value = input.value.replace(/,/g, '');
+            if (value === '') { input.value = ''; calculate(); return; }
+            let num = parseInt(value, 10);
+            if (!isNaN(num)) { input.value = num.toLocaleString('en-US'); }
+            calculate();
+        }
+
+        function calculate() {
+            let buyPriceRaw = document.getElementById('buyPrice').value.replace(/,/g, '');
+            const buyPrice = parseFloat(buyPriceRaw) || 0;
+            let feeRaw = document.getElementById('feePercent').value.replace(/,/g, '');
+            const feePercent = parseFloat(feeRaw) || 0;
+
+            if (buyPrice <= 0) { document.getElementById('results').style.display = 'none'; return; }
+            document.getElementById('results').style.display = 'block';
+
+            const getSellPrice = (fee) => (fee >= 100) ? 0 : buyPrice / (1 - (fee / 100));
+            const baseSell = getSellPrice(feePercent);
+            const baseFeeCut = baseSell * (feePercent / 100);
+            
+            document.getElementById('outCurrentPrice').innerText = formatMoneyEnglish(baseSell);
+            document.getElementById('outFeeCut').innerText = formatMoneyEnglish(baseFeeCut);
+            document.getElementById('outProfit').innerText = formatMoneyEnglish(buyPrice);
+
+            const suggestionsContainer = document.getElementById('suggestions-container');
+            suggestionsContainer.innerHTML = '';
+            const profitMargins = [1, 2, 4]; 
+
+            profitMargins.forEach((margin, index) => {
+                const newSell = baseSell * (1 + (margin / 100));
+                const platformFeeDeducted = newSell * (feePercent / 100);
+                const finalReceived = newSell - platformFeeDeducted;
+                const profitComparedToBuy = finalReceived - buyPrice;
+                const uniqueId = `suggestion-price-${index}`;
+
+                const box = document.createElement('div');
+                box.className = 'suggestion-box';
+                box.innerHTML = `
+                    <div class="suggestion-header">پیشنهاد ${index + 1} (با ${margin}٪ سود بیشتر)</div>
+                    <div class="suggestion-row">
+                        <span style="display: flex; align-items: center;">مبلغ فروش پیشنهادی: <button class="copy-btn" onclick="copyToClipboard('${uniqueId}')" title="کپی مبلغ">📋</button></span>
+                        <span style="font-weight: bold;" id="${uniqueId}">${formatMoneyEnglish(newSell)}</span>
+                    </div>
+                    <div class="suggestion-row"><span>کارمزد کسر شده (${feePercent}٪):</span><span style="color: var(--danger);">${formatMoneyEnglish(platformFeeDeducted)}</span></div>
+                    <div class="suggestion-row"><span>مبلغ دریافتی نهایی:</span><span>${formatMoneyEnglish(finalReceived)}</span></div>
+                    <div class="suggestion-row profit-row"><span>سود نسبت به خرید:</span><span>${formatMoneyEnglish(profitComparedToBuy)}</span></div>
+                `;
+                suggestionsContainer.appendChild(box);
+            });
+        }
+
+        // --- اسکریپت‌های تب سوم (تخفیف) ---
+        function formatTargetInput(input) {
+            let value = convertToEnglishDigits(input.value).replace(/,/g, '');
+            if (value === '') { input.value = ''; calculateDiscount(); return; }
+            let num = parseInt(value, 10);
+            if (!isNaN(num)) { input.value = num.toLocaleString('en-US'); }
+            calculateDiscount();
+        }
+
+        function calculateDiscount() {
+            let targetRaw = convertToEnglishDigits(document.getElementById('targetPrice').value).replace(/,/g, '');
+            const targetPrice = parseFloat(targetRaw) || 0;
+            let discountRaw = convertToEnglishDigits(document.getElementById('discountPercent').value).replace(/,/g, '');
+            const discountPercent = parseFloat(discountRaw) || 0;
+
+            if (targetPrice <= 0 || discountPercent >= 100) { document.getElementById('discountResults').style.display = 'none'; return; }
+            document.getElementById('discountResults').style.display = 'block';
+
+            const originalPrice = targetPrice / (1 - (discountPercent / 100));
+            const discountAmount = originalPrice - targetPrice;
+
+            document.getElementById('outOriginalPrice').innerText = formatMoneyEnglish(originalPrice);
+            document.getElementById('outDiscountAmount').innerText = formatMoneyEnglish(discountAmount);
+            document.getElementById('outDiscountPercent').innerText = discountPercent + "٪";
+        }
+
+        // --- بارگذاری اولیه ---
         loadProducts();
     </script>
 </body>
