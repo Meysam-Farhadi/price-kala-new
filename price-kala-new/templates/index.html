@@ -292,7 +292,12 @@
                 return;
             }
             products.forEach((p, index) => {
-                const fmt = (val) => (!val || val === '' || val == 0 || isNaN(val)) ? '<span class="price-na">ناموجود</span>' : Number(val).toLocaleString('fa-IR');
+                // استفاده از formatMoneyEnglish برای نمایش اعداد انگلیسی
+                const fmt = (val) => {
+                    if (!val || val === '' || val == 0 || isNaN(val)) return '<span class="price-na">ناموجود</span>';
+                    return Number(val).toLocaleString('en-US');
+                };
+                
                 let statusText = p[7] || 'جدید';
                 let statusClass = 'status-new';
                 if (statusText === 'افزایش') statusClass = 'status-up';
@@ -304,6 +309,10 @@
                 const safeProductName = productName.replace(/'/g, "\\'");
                 const url1 = p[1];
                 const url2 = p[4];
+
+                // شناسه‌های یکتا برای دکمه‌های کپی قیمت
+                const price1Id = `price1-${index}`;
+                const price2Id = `price2-${index}`;
 
                 const card = document.createElement('div');
                 card.className = 'product-card';
@@ -318,14 +327,16 @@
                     <div class="site-row">
                         <a href="${url1}" target="_blank" class="site-name">Supplier:</a>
                         <div class="price-values">
-                            <span class="price-current">${fmt(p[2])}</span>
+                            <span class="price-current" id="${price1Id}">${fmt(p[2])}</span>
+                            <button class="copy-btn" onclick="copyToClipboard('${price1Id}')" title="کپی قیمت">📋</button>
                             <span class="price-old">${fmt(p[3])}</span>
                         </div>
                     </div>
                     <div class="site-row">
                         <a href="${url2}" target="_blank" class="site-name">Shop:</a>
                         <div class="price-values">
-                            <span class="price-current">${fmt(p[5])}</span>
+                            <span class="price-current" id="${price2Id}">${fmt(p[5])}</span>
+                            <button class="copy-btn" onclick="copyToClipboard('${price2Id}')" title="کپی قیمت">📋</button>
                             <span class="price-old">${fmt(p[6])}</span>
                         </div>
                     </div>
