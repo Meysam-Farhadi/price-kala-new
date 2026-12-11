@@ -13,10 +13,9 @@
     <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/main/icon.png">
 
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; padding: 16px; margin: 0; }
-        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; padding: 16px; margin: 0; display: flex; flex-direction: column; min-height: 100vh; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; box-sizing: border-box; position: relative; padding-bottom: 60px; /* فضا برای فوتر */ }
         
-        /* استایل هدر با آیکون */
         .header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; }
         .header img { width: 40px; height: 40px; border-radius: 8px; }
         .header h1 { color: #1f2937; font-size: 1.2rem; margin: 0; }
@@ -47,7 +46,7 @@
         .status-up { background: #ef4444; }
         .status-down { background: #10b981; }
         .status-same { background: #9ca3af; }
-        .status-unavailable { background: #f59e0b; } /* رنگ نارنجی برای ناموجود */
+        .status-unavailable { background: #f59e0b; }
 
         .site-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; margin-bottom: 6px; }
         .site-name { font-weight: bold; width: 80px; }
@@ -58,11 +57,13 @@
         
         .action-btn { background: #f59e0b; color: white; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; width: 100%; }
         .loading { text-align: center; margin-top: 20px; display: none; }
+
+        /* استایل جدید فوتر داخل کادر */
+        .footer { text-align: center; font-size: 0.8rem; color: #9ca3af; padding: 15px 0; position: absolute; bottom: 0; left: 0; width: 100%; border-top: 1px solid #e5e7eb; }
     </style>
 </head>
 <body>
     <div class="container">
-        <!-- هدر با آیکون -->
         <div class="header">
             <img src="https://img.filo.ir/49650615783183/filo_purple-wallet-with-green-banknotes-and-gold-coins-with_68304720_480w.jpg" alt="Kaline Shop">
             <h1>Kaline Shop</h1>
@@ -84,7 +85,7 @@
                     <option value="بدون تغییر">بدون تغییر</option>
                     <option value="افزایش">افزایش قیمت</option>
                     <option value="کاهش">کاهش قیمت</option>
-                    <option value="ناموجود">ناموجود</option> <!-- فیلتر جدید -->
+                    <option value="ناموجود">ناموجود</option>
                     <option value="جدید">محصولات جدید</option>
                 </select>
             </div>
@@ -97,13 +98,15 @@
         <div id="loading" class="loading">در حال پردازش... ⏳</div>
         
         <div id="productList"></div>
-    </div>
 
-    <div class="footer">
-        Power By : Meysam Farhadi
+        <!-- فوتر به داخل کادر منتقل شد -->
+        <div class="footer">
+            Power By : Meysam Farhadi
+        </div>
     </div>
 
     <script>
+        // ... (کدهای جاوااسکریپت بدون تغییر) ...
         let allProducts = [];
 
         async function loadProducts() {
@@ -140,7 +143,6 @@
             }
 
             products.forEach((p, index) => {
-                // تابع کمکی: اگر مقدار 0 یا خالی بود، بنویس ناموجود
                 const fmt = (val) => {
                     if (!val || val === '' || val == 0 || isNaN(val)) return '<span class="price-na">ناموجود</span>';
                     return Number(val).toLocaleString('fa-IR');
