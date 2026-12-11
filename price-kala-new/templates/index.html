@@ -1,4 +1,180 @@
-// ... (کدهای قبلی) ...
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kaline Shop</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Kaline Shop">
+    
+    <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/main/icon.png">
+
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; padding: 16px; margin: 0; display: flex; flex-direction: column; min-height: 100vh; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; box-sizing: border-box; position: relative; padding-bottom: 60px; }
+        
+        .header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; }
+        .header img { width: 40px; height: 40px; border-radius: 8px; }
+        .header h1 { color: #1f2937; font-size: 1.2rem; margin: 0; }
+
+        .input-group { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
+        input { flex: 1; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; min-width: 200px; direction: ltr; font-size: 0.9rem; }
+        button { padding: 12px 20px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
+        button:hover { background: #2563eb; }
+        button:disabled { background: #9ca3af; }
+        
+        .filter-search-group { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .search-box { flex: 2; min-width: 200px; }
+        .search-box input { width: 100%; box-sizing: border-box; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 1rem; }
+        
+        .filter-box { flex: 1; min-width: 150px; }
+        .filter-box select { width: 100%; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 0.9rem; background: white; cursor: pointer; }
+
+        .main-actions { display: flex; gap: 10px; margin-bottom: 20px; }
+        .btn-update-all { background: #10b981; flex: 1; }
+        .btn-update-all:hover { background: #059669; }
+
+        .product-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
+        .product-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; font-size: 0.85rem; color: #6b7280; }
+        
+        .title-container { display: flex; align-items: center; flex: 1; margin-left: 10px; }
+        .product-title { font-weight: bold; color: #1f2937; font-size: 0.95rem; flex: 1; }
+        .copy-btn { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1rem; opacity: 0.6; transition: opacity 0.2s; color: #1f2937; }
+        .copy-btn:active { opacity: 1; transform: scale(1.2); }
+        
+        .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; color: white; }
+        .status-new { background: #3b82f6; }
+        .status-up { background: #ef4444; }
+        .status-down { background: #10b981; }
+        .status-same { background: #9ca3af; }
+        .status-unavailable { background: #f59e0b; }
+
+        .site-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; margin-bottom: 6px; }
+        /* استایل لینک شدن نام سایت */
+        .site-name { font-weight: bold; width: 80px; text-decoration: none; color: #3b82f6; }
+        .site-name:hover { text-decoration: underline; }
+        
+        .price-values { display: flex; gap: 15px; flex: 1; justify-content: flex-end; align-items: center; }
+        .price-current { color: #166534; font-weight: bold; font-size: 1rem; }
+        .price-old { color: #ef4444; text-decoration: line-through; font-size: 0.8rem; }
+        .price-na { color: #ef4444; font-weight: bold; }
+        
+        .action-btn { background: #f59e0b; color: white; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; width: 100%; }
+        .loading { text-align: center; margin-top: 20px; display: none; }
+
+        .footer { text-align: center; font-size: 0.8rem; color: #9ca3af; padding: 15px 0; position: absolute; bottom: 0; left: 0; width: 100%; border-top: 1px solid #e5e7eb; }
+
+        #toast { visibility: hidden; min-width: 200px; background-color: #10b981; color: #fff; text-align: center; border-radius: 30px; padding: 12px; position: fixed; z-index: 9999; left: 50%; bottom: 30px; transform: translateX(-50%); font-size: 0.9rem; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transition: opacity 0.3s, bottom 0.3s; }
+        #toast.show { visibility: visible; opacity: 1; bottom: 50px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="https://img.filo.ir/49650615783183/filo_purple-wallet-with-green-banknotes-and-gold-coins-with_68304720_480w.jpg" alt="Kaline Shop">
+            <h1>Kaline Shop</h1>
+        </div>
+        
+        <div class="input-group">
+            <input type="text" id="url1" placeholder="لینک کالا ۹۸" dir="ltr">
+            <input type="text" id="url2" placeholder="لینک باسلام" dir="ltr">
+            <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
+        </div>
+
+        <div class="filter-search-group">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="🔍 جستجوی نام محصول..." oninput="applyFilters()">
+            </div>
+            <div class="filter-box">
+                <select id="statusFilter" onchange="applyFilters()">
+                    <option value="all">همه وضعیت‌ها</option>
+                    <option value="بدون تغییر">بدون تغییر</option>
+                    <option value="افزایش">افزایش قیمت</option>
+                    <option value="کاهش">کاهش قیمت</option>
+                    <option value="ناموجود">ناموجود</option>
+                    <option value="جدید">محصولات جدید</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="main-actions">
+            <button class="btn-update-all" onclick="updateAll()" id="updateAllBtn">🔄 به‌روزرسانی همه محصولات</button>
+        </div>
+
+        <div id="loading" class="loading">در حال پردازش... ⏳</div>
+        
+        <div id="productList"></div>
+
+        <div class="footer">
+            Power By : Meysam Farhadi
+        </div>
+    </div>
+
+    <div id="toast">نام محصول کپی شد! ✅</div>
+
+    <script>
+        let allProducts = [];
+
+        function copyToClipboard(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast();
+                }).catch(err => {
+                    fallbackCopy(text);
+                });
+            } else {
+                fallbackCopy(text);
+            }
+        }
+
+        function fallbackCopy(text) {
+            let textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast();
+            } catch (err) {
+                alert('کپی نشد، لطفاً دستی انتخاب کنید.');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function showToast() {
+            let toast = document.getElementById("toast");
+            toast.className = "show";
+            setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 2500);
+        }
+
+        async function loadProducts() {
+            const res = await fetch('/get-products');
+            const data = await res.json();
+            allProducts = data.products || [];
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            let filtered = allProducts;
+
+            if (query) {
+                filtered = filtered.filter(p => (p[0] || '').toLowerCase().includes(query));
+            }
+
+            if (statusFilter !== 'all') {
+                filtered = filtered.filter(p => (p[7] || 'جدید') === statusFilter);
+            }
+
+            renderProducts(filtered);
+        }
 
         function renderProducts(products) {
             const list = document.getElementById('productList');
@@ -25,9 +201,8 @@
                 const productName = p[0] || 'محصول ' + (index + 1);
                 const safeProductName = productName.replace(/'/g, "\\'");
                 
-                // --- آدرس لینک‌ها از داده‌های شیت ---
-                const url1 = p[1]; // لینک کالا ۹۸
-                const url2 = p[4]; // لینک باسلام
+                const url1 = p[1];
+                const url2 = p[4];
 
                 const card = document.createElement('div');
                 card.className = 'product-card';
@@ -40,16 +215,14 @@
                         <span class="status-badge ${statusClass}">${statusText}</span>
                     </div>
                     <div class="site-row">
-                        <!-- تبدیل نام سایت به لینک -->
-                        <a href="${url1}" target="_blank" class="site-name" style="text-decoration: none; color: #3b82f6;">کالا ۹۸:</a>
+                        <a href="${url1}" target="_blank" class="site-name">کالا ۹۸:</a>
                         <div class="price-values">
                             <span class="price-current">${fmt(p[2])}</span>
                             <span class="price-old">${fmt(p[3])}</span>
                         </div>
                     </div>
                     <div class="site-row">
-                        <!-- تبدیل نام سایت به لینک -->
-                        <a href="${url2}" target="_blank" class="site-name" style="text-decoration: none; color: #3b82f6;">باسلام:</a>
+                        <a href="${url2}" target="_blank" class="site-name">باسلام:</a>
                         <div class="price-values">
                             <span class="price-current">${fmt(p[5])}</span>
                             <span class="price-old">${fmt(p[6])}</span>
@@ -61,4 +234,68 @@
             });
         }
 
-// ... (کدهای بعدی) ...
+        async function addProduct() {
+            const u1 = document.getElementById('url1').value.trim();
+            const u2 = document.getElementById('url2').value.trim();
+            const btn = document.getElementById('addBtn');
+            if (!u1 || !u2) return alert('لطفاً هر دو لینک را وارد کنید');
+            btn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            try {
+                await fetch('/compare', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({url1: u1, url2: u2})
+                });
+                document.getElementById('url1').value = '';
+                document.getElementById('url2').value = '';
+                await loadProducts();
+            } catch (error) {
+                alert('خطا: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        async function updateProduct(rowIndex, url1, url2, old_p1, old_p2) {
+            document.getElementById('loading').style.display = 'block';
+            try {
+                await fetch('/update-product', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({url1: url1, url2: url2, rowIndex: rowIndex, old_p1_current: old_p1, old_p2_current: old_p2})
+                });
+                await loadProducts();
+            } catch (error) {
+                alert('خطا در به‌روزرسانی: ' + error.message);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        async function updateAll() {
+            const btn = document.getElementById('updateAllBtn');
+            btn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            try {
+                const res = await fetch('/update-all', { method: 'POST' });
+                const data = await res.json();
+                if (data.status === 'completed') {
+                    alert('همه محصولات با موفقیت به‌روزرسانی شدند!');
+                } else {
+                    alert('خطا: ' + (data.error || 'نامشخص'));
+                }
+                await loadProducts();
+            } catch (error) {
+                alert('خطای شبکه: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        loadProducts();
+    </script>
+</body>
+</html>
