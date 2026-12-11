@@ -9,12 +9,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Kaline Shop">
     
-    <!-- آیکون اختصاصی برای صفحه اصلی -->
     <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/main/icon.png">
 
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; padding: 16px; margin: 0; display: flex; flex-direction: column; min-height: 100vh; }
-        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; box-sizing: border-box; position: relative; padding-bottom: 60px; /* فضا برای فوتر */ }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; box-sizing: border-box; position: relative; padding-bottom: 60px; }
         
         .header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; }
         .header img { width: 40px; height: 40px; border-radius: 8px; }
@@ -39,7 +38,12 @@
 
         .product-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
         .product-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; font-size: 0.85rem; color: #6b7280; }
-        .product-title { font-weight: bold; color: #1f2937; font-size: 0.95rem; flex: 1; margin-left: 10px; }
+        
+        /* استایل جدید برای عنوان و دکمه کپی */
+        .title-container { display: flex; align-items: center; flex: 1; margin-left: 10px; }
+        .product-title { font-weight: bold; color: #1f2937; font-size: 0.95rem; flex: 1; }
+        .copy-btn { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1rem; opacity: 0.6; transition: opacity 0.2s; color: #1f2937; }
+        .copy-btn:active { opacity: 1; transform: scale(1.2); }
         
         .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; color: white; }
         .status-new { background: #3b82f6; }
@@ -58,8 +62,11 @@
         .action-btn { background: #f59e0b; color: white; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; width: 100%; }
         .loading { text-align: center; margin-top: 20px; display: none; }
 
-        /* استایل جدید فوتر داخل کادر */
         .footer { text-align: center; font-size: 0.8rem; color: #9ca3af; padding: 15px 0; position: absolute; bottom: 0; left: 0; width: 100%; border-top: 1px solid #e5e7eb; }
+
+        /* استایل پیام کپی (Toast) */
+        #toast { visibility: hidden; min-width: 200px; background-color: #10b981; color: #fff; text-align: center; border-radius: 30px; padding: 12px; position: fixed; z-index: 9999; left: 50%; bottom: 30px; transform: translateX(-50%); font-size: 0.9rem; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transition: opacity 0.3s, bottom 0.3s; }
+        #toast.show { visibility: visible; opacity: 1; bottom: 50px; }
     </style>
 </head>
 <body>
@@ -99,15 +106,52 @@
         
         <div id="productList"></div>
 
-        <!-- فوتر به داخل کادر منتقل شد -->
         <div class="footer">
             Power By : Meysam Farhadi
         </div>
     </div>
 
+    <!-- المان پیام کپی -->
+    <div id="toast">نام محصول کپی شد! ✅</div>
+
     <script>
-        // ... (کدهای جاوااسکریپت بدون تغییر) ...
         let allProducts = [];
+
+        // تابع کپی به حافظه
+        function copyToClipboard(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast();
+                }).catch(err => {
+                    fallbackCopy(text);
+                });
+            } else {
+                fallbackCopy(text);
+            }
+        }
+
+        function fallbackCopy(text) {
+            let textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast();
+            } catch (err) {
+                alert('کپی نشد، لطفاً دستی انتخاب کنید.');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function showToast() {
+            let toast = document.getElementById("toast");
+            toast.className = "show";
+            setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 2500);
+        }
 
         async function loadProducts() {
             const res = await fetch('/get-products');
@@ -155,11 +199,18 @@
                 else if (statusText === 'بدون تغییر') statusClass = 'status-same';
                 else if (statusText === 'ناموجود') statusClass = 'status-unavailable';
 
+                const productName = p[0] || 'محصول ' + (index + 1);
+                // Escape single quotes in product name for JS
+                const safeProductName = productName.replace(/'/g, "\\'");
+
                 const card = document.createElement('div');
                 card.className = 'product-card';
                 card.innerHTML = `
                     <div class="product-header">
-                        <span class="product-title">${p[0] || 'محصول ' + (index + 1)}</span>
+                        <div class="title-container">
+                            <span class="product-title">${productName}</span>
+                            <button class="copy-btn" onclick="copyToClipboard('${safeProductName}')" title="کپی نام محصول">📋</button>
+                        </div>
                         <span class="status-badge ${statusClass}">${statusText}</span>
                     </div>
                     <div class="site-row">
