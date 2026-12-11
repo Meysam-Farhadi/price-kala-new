@@ -104,8 +104,9 @@
         <!-- تب اول: مقایسه قیمت -->
         <div id="tab-compare" class="tab-content active">
             <div class="input-group">
-                <input type="text" id="url1" placeholder="لینک کالا ۹۸" dir="ltr">
-                <input type="text" id="url2" placeholder="لینک باسلام" dir="ltr">
+                <!-- تغییر: placeholder ها تغییر کردند -->
+                <input type="text" id="url1" placeholder="Supplier of goods" dir="ltr">
+                <input type="text" id="url2" placeholder="Shop" dir="ltr">
                 <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
             </div>
 
@@ -316,14 +317,15 @@
                         <span class="status-badge ${statusClass}">${statusText}</span>
                     </div>
                     <div class="site-row">
-                        <a href="${url1}" target="_blank" class="site-name">کالا ۹۸:</a>
+                        <!-- تغییر: نام سایت‌ها به Supplier of goods و Shop تغییر کردند -->
+                        <a href="${url1}" target="_blank" class="site-name">Supplier of goods:</a>
                         <div class="price-values">
                             <span class="price-current">${fmt(p[2])}</span>
                             <span class="price-old">${fmt(p[3])}</span>
                         </div>
                     </div>
                     <div class="site-row">
-                        <a href="${url2}" target="_blank" class="site-name">باسلام:</a>
+                        <a href="${url2}" target="_blank" class="site-name">Shop:</a>
                         <div class="price-values">
                             <span class="price-current">${fmt(p[5])}</span>
                             <span class="price-old">${fmt(p[6])}</span>
