@@ -307,7 +307,6 @@
                 const price1Id = `price1-${index}`;
                 const price2Id = `price2-${index}`;
                 
-                // استفاده از آخرین عنصر به عنوان ایندکس واقعی ردیف
                 const actualRowIndex = p[p.length - 1];
 
                 const card = document.createElement('div');
@@ -339,8 +338,8 @@
                         </div>
                     </div>
                     <div class="manual-price-box">
-                        <div>قیمت دستی قبل از تخفیف: <strong>${manualOld}</strong></div>
-                        <div>قیمت دستی بعد از تخفیف: <strong>${manualNew}</strong></div>
+                        <div>مبنای قیمت گذاری بدون تخفیف: <strong>${manualOld}</strong></div>
+                        <div>مبنای قیمت گذاری با تخفیف: <strong>${manualNew}</strong></div>
                     </div>
                     <button class="action-btn" onclick="updateProduct(${actualRowIndex}, '${url1}', '${url2}', ${p[2]}, ${p[5]}, '${p[9] || ''}')">🔄 به‌روزرسانی این محصول</button>
                     <div class="loading-text" id="loading-${actualRowIndex}">در حال به‌روزرسانی... ⏳</div>
