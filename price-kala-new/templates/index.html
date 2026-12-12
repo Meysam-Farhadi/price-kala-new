@@ -17,7 +17,8 @@
         body { background-color: var(--bg); color: var(--text); margin: 0; padding: 16px; display: flex; flex-direction: column; min-height: 100vh; }
         
         .header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; }
-        .header img { width: 40px; height: 40px; border-radius: 8px; }
+        /* آیکون جدید با استایل بهتر */
+        .header .store-icon { font-size: 2rem; color: #3b82f6; }
         .header h1 { color: #1f2937; font-size: 1.2rem; margin: 0; }
 
         .tab-container { display: flex; background: #e2e8f0; padding: 4px; border-radius: 12px; margin-bottom: 16px; }
@@ -33,6 +34,14 @@
         .search-box input { width: 100%; box-sizing: border-box; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 1rem; }
         .filter-box { flex: 1; min-width: 150px; }
         .filter-box select { width: 100%; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 0.9rem; background: white; cursor: pointer; }
+        
+        /* استایل جدید دکمه افزودن محصول */
+        .input-group { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+        .input-group input { flex: 1; padding: 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.9rem; }
+        .btn-add { background: #3b82f6; color: white; padding: 14px 24px; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.2s; }
+        .btn-add:hover { background: #2563eb; }
+        .btn-add:disabled { background: #9ca3af; }
+
         .main-actions { display: flex; gap: 10px; margin-bottom: 20px; }
         .btn-update-all { background: #10b981; flex: 1; color: white; font-size: 1rem; padding: 12px; }
         .btn-update-all:hover { background: #059669; }
@@ -89,7 +98,8 @@
 <body>
     <div class="container">
         <div class="header">
-            <img src="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/main/icon.png" alt="Kaline Shop">
+            <!-- آیکون جدید فروشگاه -->
+            <div class="store-icon">🛍️</div>
             <h1>Kaline Shop</h1>
         </div>
 
@@ -103,7 +113,10 @@
             <div class="input-group">
                 <input type="text" id="url1" placeholder="Supplier of goods" dir="ltr">
                 <input type="text" id="url2" placeholder="Shop" dir="ltr">
-                <button onclick="addProduct()" id="addBtn">افزودن محصول</button>
+                <!-- دکمه جدید با آیکون ذخیره -->
+                <button onclick="addProduct()" id="addBtn" class="btn-add">
+                    <span>💾</span> ذخیره محصول
+                </button>
             </div>
 
             <div class="filter-search-group">
