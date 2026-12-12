@@ -37,7 +37,7 @@
         .filter-box { flex: 1; min-width: 150px; }
         .filter-box select { width: 100%; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 0.9rem; background: white; cursor: pointer; }
         .main-actions { display: flex; gap: 10px; margin-bottom: 20px; }
-        .btn-update-all { background: #10b981; flex: 1; }
+        .btn-update-all { background: #10b981; flex: 1; color: white; font-size: 1rem; padding: 12px; }
         .btn-update-all:hover { background: #059669; }
         .product-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #f9fafb; }
         .product-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; font-size: 0.85rem; color: #6b7280; }
@@ -45,6 +45,8 @@
         .product-title { font-weight: bold; color: #1f2937; font-size: 0.95rem; flex: 1; }
         .copy-btn { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1rem; opacity: 0.6; transition: opacity 0.2s; color: #1f2937; }
         .copy-btn:active { opacity: 1; transform: scale(1.2); }
+        .delete-btn { background: none; border: none; cursor: pointer; padding: 4px; font-size: 1.1rem; color: #ef4444; opacity: 0.7; transition: opacity 0.2s; }
+        .delete-btn:hover { opacity: 1; }
         .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; color: white; }
         .status-new { background: #3b82f6; }
         .status-up { background: #ef4444; }
@@ -58,7 +60,9 @@
         .price-current { color: #166534; font-weight: bold; font-size: 1rem; }
         .price-old { color: #ef4444; text-decoration: line-through; font-size: 0.8rem; }
         .price-na { color: #ef4444; font-weight: bold; }
-        .action-btn { background: #f59e0b; color: white; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; margin-top: 10px; width: 100%; }
+        .manual-price-box { background: #fffbeb; border: 1px dashed #f59e0b; border-radius: 6px; padding: 8px; font-size: 0.8rem; margin-top: 8px; color: #92400e; }
+        .action-btn { background: #f59e0b; color: white; padding: 10px 12px; border-radius: 6px; font-size: 0.9rem; margin-top: 10px; width: 100%; }
+        .loading-text { text-align: center; color: #f59e0b; font-size: 0.9rem; margin-top: 5px; display: none; }
         .loading { text-align: center; margin-top: 20px; display: none; }
 
         /* --- استایل‌های ماشین‌حساب‌ها (تب دوم و سوم) --- */
@@ -94,14 +98,12 @@
             <h1>Kaline Shop</h1>
         </div>
 
-        <!-- نوار تب‌ها -->
         <div class="tab-container">
             <button class="tab-btn active" onclick="openTab(event, 'tab-compare')">📊 مقایسه قیمت</button>
             <button class="tab-btn" onclick="openTab(event, 'tab-calculator')">🧮 ماشین‌حساب</button>
             <button class="tab-btn" onclick="openTab(event, 'tab-discount')">🏷️ محاسبه تخفیف</button>
         </div>
 
-        <!-- تب اول: مقایسه قیمت -->
         <div id="tab-compare" class="tab-content active">
             <div class="input-group">
                 <input type="text" id="url1" placeholder="Supplier of goods" dir="ltr">
@@ -134,7 +136,6 @@
             <div id="productList"></div>
         </div>
 
-        <!-- تب دوم: ماشین‌حساب قیمت سر‌به‌سر -->
         <div id="tab-calculator" class="tab-content">
             <div class="card">
                 <div class="form-group">
@@ -169,7 +170,6 @@
             </div>
         </div>
 
-        <!-- تب سوم: محاسبه تخفیف -->
         <div id="tab-discount" class="tab-content">
             <div class="card">
                 <div class="form-group">
@@ -209,7 +209,6 @@
     <div id="toast">مبلغ با موفقیت کپی شد! ✅</div>
 
     <script>
-        // --- اسکریپت مدیریت تب‌ها ---
         function openTab(evt, tabName) {
             let tabContents = document.getElementsByClassName("tab-content");
             for (let i = 0; i < tabContents.length; i++) {
@@ -223,7 +222,6 @@
             evt.currentTarget.classList.add("active");
         }
 
-        // --- اسکریپت‌های مشترک (کپی، Toast، تبدیل اعداد) ---
         function convertToEnglishDigits(str) {
             str = str.toString();
             return str.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
@@ -264,7 +262,7 @@
             return Math.round(amount).toLocaleString('en-US') + " تومان";
         }
 
-        // --- اسکریپت‌های تب اول (مقایسه قیمت) ---
+        // --- اسکریپت‌های تب اول ---
         let allProducts = [];
         async function loadProducts() {
             try {
@@ -292,7 +290,6 @@
                 return;
             }
             products.forEach((p, index) => {
-                // استفاده از formatMoneyEnglish برای نمایش اعداد انگلیسی
                 const fmt = (val) => {
                     if (!val || val === '' || val == 0 || isNaN(val)) return '<span class="price-na">ناموجود</span>';
                     return Number(val).toLocaleString('en-US');
@@ -309,18 +306,23 @@
                 const safeProductName = productName.replace(/'/g, "\\'");
                 const url1 = p[1];
                 const url2 = p[4];
+                
+                // ستون‌های دستی: I (ایندکس 8) و J (ایندکس 9)
+                const manualOld = p[8] ? Number(p[8]).toLocaleString('en-US') : '-';
+                const manualNew = p[9] ? Number(p[9]).toLocaleString('en-US') : '-';
 
-                // شناسه‌های یکتا برای دکمه‌های کپی قیمت
                 const price1Id = `price1-${index}`;
                 const price2Id = `price2-${index}`;
 
                 const card = document.createElement('div');
                 card.className = 'product-card';
+                card.id = `product-card-${p[11] || p[8]}`; // شناسه برای پیدا کردن کارت
                 card.innerHTML = `
                     <div class="product-header">
                         <div class="title-container">
                             <span class="product-title">${productName}</span>
                             <button class="copy-btn" onclick="copyToClipboardText('${safeProductName}')" title="کپی نام محصول">📋</button>
+                            <button class="delete-btn" onclick="deleteProduct(${p[11] || p[8]})" title="حذف محصول">🗑️</button>
                         </div>
                         <span class="status-badge ${statusClass}">${statusText}</span>
                     </div>
@@ -340,7 +342,12 @@
                             <span class="price-old">${fmt(p[6])}</span>
                         </div>
                     </div>
-                    <button class="action-btn" onclick="updateProduct(${p[8]}, '${url1}', '${url2}', ${p[2]}, ${p[5]})">🔄 به‌روزرسانی این محصول</button>
+                    <div class="manual-price-box">
+                        <div>قیمت دستی قبل از تخفیف: <strong>${manualOld}</strong></div>
+                        <div>قیمت دستی بعد از تخفیف: <strong>${manualNew}</strong></div>
+                    </div>
+                    <button class="action-btn" onclick="updateProduct(${p[11] || p[8]}, '${url1}', '${url2}', ${p[2]}, ${p[5]}, '${p[9] || ''}')">🔄 به‌روزرسانی این محصول</button>
+                    <div class="loading-text" id="loading-${p[11] || p[8]}">در حال به‌روزرسانی... ⏳</div>
                 `;
                 list.appendChild(card);
             });
@@ -367,12 +374,30 @@
             } catch (error) { alert('خطا: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
         }
 
-        async function updateProduct(rowIndex, url1, url2, old_p1, old_p2) {
-            document.getElementById('loading').style.display = 'block';
+        async function updateProduct(rowIndex, url1, url2, old_p1, old_p2, manual_new) {
+            const loadingText = document.getElementById(`loading-${rowIndex}`);
+            if (loadingText) loadingText.style.display = 'block';
+            
             try {
-                await fetch('/update-product', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url1: url1, url2: url2, rowIndex: rowIndex, old_p1_current: old_p1, old_p2_current: old_p2}) });
+                const res = await fetch('/update-product', { 
+                    method: 'POST', 
+                    headers: {'Content-Type': 'application/json'}, 
+                    body: JSON.stringify({url1, url2, rowIndex, old_p1_current: old_p1, old_p2_current: old_p2, manual_new: manual_new}) 
+                });
                 await loadProducts();
-            } catch (error) { alert('خطا در به‌روزرسانی: ' + error.message); } finally { document.getElementById('loading').style.display = 'none'; }
+            } catch (error) { 
+                alert('خطا در به‌روزرسانی: ' + error.message); 
+            } finally { 
+                if (loadingText) loadingText.style.display = 'none'; 
+            }
+        }
+
+        async function deleteProduct(rowIndex) {
+            if (!confirm('آیا از حذف این محصول مطمئن هستید؟')) return;
+            try {
+                await fetch('/delete-product', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rowIndex: rowIndex}) });
+                await loadProducts();
+            } catch (error) { alert('خطا در حذف: ' + error.message); }
         }
 
         async function updateAll() {
@@ -388,7 +413,7 @@
             } catch (error) { alert('خطای شبکه: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
         }
 
-        // --- اسکریپت‌های تب دوم (ماشین‌حساب) ---
+        // --- اسکریپت‌های تب دوم ---
         function formatInput(input) {
             let value = input.value.replace(/,/g, '');
             if (value === '') { input.value = ''; calculate(); return; }
@@ -441,7 +466,7 @@
             });
         }
 
-        // --- اسکریپت‌های تب سوم (تخفیف) ---
+        // --- اسکریپت‌های تب سوم ---
         function formatTargetInput(input) {
             let value = convertToEnglishDigits(input.value).replace(/,/g, '');
             if (value === '') { input.value = ''; calculateDiscount(); return; }
@@ -467,7 +492,6 @@
             document.getElementById('outDiscountPercent').innerText = discountPercent + "٪";
         }
 
-        // --- بارگذاری اولیه ---
         loadProducts();
     </script>
 </body>
