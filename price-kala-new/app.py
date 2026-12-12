@@ -19,7 +19,9 @@ def get_products():
         response = requests.get(SHEET_URL)
         data = response.json()
         products = data[1:] if len(data) > 1 else []
-        return jsonify({'products': products})
+        # فیلتر کردن محصولاتی که حذف نشده‌اند (ستون K = FALSE)
+        active_products = [p for p in products if len(p) < 11 or str(p[10]).upper() != 'TRUE']
+        return jsonify({'products': active_products})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -62,13 +64,8 @@ def compare_prices():
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
         
-        # --- اصلاح شرط: اگر یکی از دو قیمت ناموجود بود، وضعیت ناموجود شود ---
         is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
-        
-        if is_unavailable:
-            status = 'ناموجود'
-        else:
-            status = 'جدید'
+        status = 'ناموجود' if is_unavailable else 'جدید'
         
         if SHEET_URL:
             payload = {
@@ -86,23 +83,30 @@ def update_product():
     url1 = data['url1']
     url2 = data['url2']
     row_index = data['rowIndex']
-    old_p1_current = data.get('old_p1_current')
+    manual_old = data.get('manual_old') # قیمت دستی قبل از تخفیف
+    manual_new = data.get('manual_new') # قیمت دستی بعد از تخفیف
     
     try:
         p1_current, p1_old = extract_kala_data(url1)
         name2, p2_current, p2_old = extract_basalam_data(url2)
         
-        # --- اصلاح شرط ---
         is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
         
         if is_unavailable:
             status = "ناموجود"
         else:
-            status = "بدون تغییر"
-            if p1_current and old_p1_current:
-                if p1_current > old_p1_current: status = "افزایش"
-                elif p1_current < old_p1_current: status = "کاهش"
-        
+            # مقایسه قیمت جدید (p1_current) با قیمت دستی بعد از تخفیف (manual_new)
+            if manual_new and str(manual_new).strip() != '':
+                try:
+                    m_new = int(float(str(manual_new).replace(',', '')))
+                    if p1_current > m_new: status = "افزایش"
+                    elif p1_current < m_new: status = "کاهش"
+                    else: status = "بدون تغییر"
+                except:
+                    status = "بدون تغییر"
+            else:
+                status = "بدون تغییر"
+
         if SHEET_URL:
             payload = {
                 'action': 'update', 'rowIndex': row_index, 'name': name2, 
@@ -115,6 +119,18 @@ def update_product():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+@app.route('/delete-product', methods=['POST'])
+def delete_product():
+    data = request.json
+    row_index = data['rowIndex']
+    try:
+        if SHEET_URL:
+            payload = {'action': 'delete', 'rowIndex': row_index}
+            requests.post(SHEET_URL, json=payload)
+        return jsonify({'status': 'ok'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/update-all', methods=['POST'])
 def update_all():
     if not SHEET_URL: return jsonify({'error': 'لینک شیت تنظیم نشده'}), 500
@@ -122,27 +138,33 @@ def update_all():
         response = requests.get(SHEET_URL)
         data = response.json()
         products = data[1:] if len(data) > 1 else []
+        active_products = [p for p in products if len(p) < 11 or str(p[10]).upper() != 'TRUE']
         results = []
-        for i, p in enumerate(products):
-            row_index = p[8]
+        for i, p in enumerate(active_products):
+            row_index = p[11] if len(p) > 11 else p[8] # ایندکس ممکن است تغییر کرده باشد
             url1 = p[1]
             url2 = p[4]
-            old_p1_current = p[2]
+            manual_new = p[9] if len(p) > 9 else None # ستون J
             
             try:
                 p1_current, p1_old = extract_kala_data(url1)
                 name2, p2_current, p2_old = extract_basalam_data(url2)
                 
-                # --- اصلاح شرط ---
                 is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
                 
                 if is_unavailable:
                     status = "ناموجود"
                 else:
-                    status = "بدون تغییر"
-                    if p1_current and old_p1_current:
-                        if p1_current > old_p1_current: status = "افزایش"
-                        elif p1_current < old_p1_current: status = "کاهش"
+                    if manual_new and str(manual_new).strip() != '':
+                        try:
+                            m_new = int(float(str(manual_new).replace(',', '')))
+                            if p1_current > m_new: status = "افزایش"
+                            elif p1_current < m_new: status = "کاهش"
+                            else: status = "بدون تغییر"
+                        except:
+                            status = "بدون تغییر"
+                    else:
+                        status = "بدون تغییر"
 
                 payload = {
                     'action': 'update', 'rowIndex': row_index, 'name': name2, 
