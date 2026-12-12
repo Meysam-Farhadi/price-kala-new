@@ -339,4 +339,154 @@
                         </div>
                     </div>
                     <div class="manual-price-box">
-                        <div>
+                        <div>قیمت دستی قبل از تخفیف: <strong>${manualOld}</strong></div>
+                        <div>قیمت دستی بعد از تخفیف: <strong>${manualNew}</strong></div>
+                    </div>
+                    <button class="action-btn" onclick="updateProduct(${actualRowIndex}, '${url1}', '${url2}', ${p[2]}, ${p[5]}, '${p[9] || ''}')">🔄 به‌روزرسانی این محصول</button>
+                    <div class="loading-text" id="loading-${actualRowIndex}">در حال به‌روزرسانی... ⏳</div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function copyToClipboardText(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => showToast()).catch(err => fallbackCopy(text));
+            } else { fallbackCopy(text); }
+        }
+
+        async function addProduct() {
+            const u1 = document.getElementById('url1').value.trim();
+            const u2 = document.getElementById('url2').value.trim();
+            if (!u1 || !u2) return alert('لطفاً هر دو لینک را وارد کنید');
+            const btn = document.getElementById('addBtn');
+            btn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            try {
+                await fetch('/compare', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url1: u1, url2: u2}) });
+                document.getElementById('url1').value = '';
+                document.getElementById('url2').value = '';
+                await loadProducts();
+            } catch (error) { alert('خطا: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
+        }
+
+        async function updateProduct(rowIndex, url1, url2, old_p1, old_p2, manual_new) {
+            const loadingText = document.getElementById(`loading-${rowIndex}`);
+            if (loadingText) loadingText.style.display = 'block';
+            
+            try {
+                await fetch('/update-product', { 
+                    method: 'POST', 
+                    headers: {'Content-Type': 'application/json'}, 
+                    body: JSON.stringify({url1, url2, rowIndex, old_p1_current: old_p1, old_p2_current: old_p2, manual_new: manual_new}) 
+                });
+                await loadProducts();
+            } catch (error) { 
+                alert('خطا در به‌روزرسانی: ' + error.message); 
+            } finally { 
+                if (loadingText) loadingText.style.display = 'none'; 
+            }
+        }
+
+        async function deleteProduct(rowIndex) {
+            if (!confirm('آیا از حذف این محصول مطمئن هستید؟')) return;
+            try {
+                await fetch('/delete-product', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rowIndex: rowIndex}) });
+                await loadProducts();
+            } catch (error) { alert('خطا در حذف: ' + error.message); }
+        }
+
+        async function updateAll() {
+            const btn = document.getElementById('updateAllBtn');
+            btn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            try {
+                const res = await fetch('/update-all', { method: 'POST' });
+                const data = await res.json();
+                if (data.status === 'completed') alert('همه محصولات به‌روزرسانی شدند!');
+                else alert('خطا: ' + (data.error || 'نامشخص'));
+                await loadProducts();
+            } catch (error) { alert('خطای شبکه: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
+        }
+
+        function formatInput(input) {
+            let value = input.value.replace(/,/g, '');
+            if (value === '') { input.value = ''; calculate(); return; }
+            let num = parseInt(value, 10);
+            if (!isNaN(num)) { input.value = num.toLocaleString('en-US'); }
+            calculate();
+        }
+
+        function calculate() {
+            let buyPriceRaw = document.getElementById('buyPrice').value.replace(/,/g, '');
+            const buyPrice = parseFloat(buyPriceRaw) || 0;
+            let feeRaw = document.getElementById('feePercent').value.replace(/,/g, '');
+            const feePercent = parseFloat(feeRaw) || 0;
+
+            if (buyPrice <= 0) { document.getElementById('results').style.display = 'none'; return; }
+            document.getElementById('results').style.display = 'block';
+
+            const getSellPrice = (fee) => (fee >= 100) ? 0 : buyPrice / (1 - (fee / 100));
+            const baseSell = getSellPrice(feePercent);
+            const baseFeeCut = baseSell * (feePercent / 100);
+            
+            document.getElementById('outCurrentPrice').innerText = formatMoneyEnglish(baseSell);
+            document.getElementById('outFeeCut').innerText = formatMoneyEnglish(baseFeeCut);
+            document.getElementById('outProfit').innerText = formatMoneyEnglish(buyPrice);
+
+            const suggestionsContainer = document.getElementById('suggestions-container');
+            suggestionsContainer.innerHTML = '';
+            const profitMargins = [1, 2, 4]; 
+
+            profitMargins.forEach((margin, index) => {
+                const newSell = baseSell * (1 + (margin / 100));
+                const platformFeeDeducted = newSell * (feePercent / 100);
+                const finalReceived = newSell - platformFeeDeducted;
+                const profitComparedToBuy = finalReceived - buyPrice;
+                const uniqueId = `suggestion-price-${index}`;
+
+                const box = document.createElement('div');
+                box.className = 'suggestion-box';
+                box.innerHTML = `
+                    <div class="suggestion-header">پیشنهاد ${index + 1} (با ${margin}٪ سود بیشتر)</div>
+                    <div class="suggestion-row">
+                        <span style="display: flex; align-items: center;">مبلغ فروش پیشنهادی: <button class="copy-btn" onclick="copyToClipboard('${uniqueId}')" title="کپی مبلغ">📋</button></span>
+                        <span style="font-weight: bold;" id="${uniqueId}">${formatMoneyEnglish(newSell)}</span>
+                    </div>
+                    <div class="suggestion-row"><span>کارمزد کسر شده (${feePercent}٪):</span><span style="color: var(--danger);">${formatMoneyEnglish(platformFeeDeducted)}</span></div>
+                    <div class="suggestion-row"><span>مبلغ دریافتی نهایی:</span><span>${formatMoneyEnglish(finalReceived)}</span></div>
+                    <div class="suggestion-row profit-row"><span>سود نسبت به خرید:</span><span>${formatMoneyEnglish(profitComparedToBuy)}</span></div>
+                `;
+                suggestionsContainer.appendChild(box);
+            });
+        }
+
+        function formatTargetInput(input) {
+            let value = convertToEnglishDigits(input.value).replace(/,/g, '');
+            if (value === '') { input.value = ''; calculateDiscount(); return; }
+            let num = parseInt(value, 10);
+            if (!isNaN(num)) { input.value = num.toLocaleString('en-US'); }
+            calculateDiscount();
+        }
+
+        function calculateDiscount() {
+            let targetRaw = convertToEnglishDigits(document.getElementById('targetPrice').value).replace(/,/g, '');
+            const targetPrice = parseFloat(targetRaw) || 0;
+            let discountRaw = convertToEnglishDigits(document.getElementById('discountPercent').value).replace(/,/g, '');
+            const discountPercent = parseFloat(discountRaw) || 0;
+
+            if (targetPrice <= 0 || discountPercent >= 100) { document.getElementById('discountResults').style.display = 'none'; return; }
+            document.getElementById('discountResults').style.display = 'block';
+
+            const originalPrice = targetPrice / (1 - (discountPercent / 100));
+            const discountAmount = originalPrice - targetPrice;
+
+            document.getElementById('outOriginalPrice').innerText = formatMoneyEnglish(originalPrice);
+            document.getElementById('outDiscountAmount').innerText = formatMoneyEnglish(discountAmount);
+            document.getElementById('outDiscountPercent').innerText = discountPercent + "٪";
+        }
+
+        loadProducts();
+    </script>
+</body>
+</html>
