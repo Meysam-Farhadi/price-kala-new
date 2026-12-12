@@ -12,7 +12,6 @@
     <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/Meysam-Farhadi/price-kala-new/main/icon.png">
 
     <style>
-        /* --- استایل‌های عمومی --- */
         :root { --primary: #0f172a; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --accent: #3b82f6; --success: #10b981; --danger: #ef4444; --border: #e2e8f0; }
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background-color: var(--bg); color: var(--text); margin: 0; padding: 16px; display: flex; flex-direction: column; min-height: 100vh; }
@@ -21,7 +20,6 @@
         .header img { width: 40px; height: 40px; border-radius: 8px; }
         .header h1 { color: #1f2937; font-size: 1.2rem; margin: 0; }
 
-        /* --- استایل تب‌ها --- */
         .tab-container { display: flex; background: #e2e8f0; padding: 4px; border-radius: 12px; margin-bottom: 16px; }
         .tab-btn { flex: 1; padding: 10px; text-align: center; font-size: 0.85rem; font-weight: bold; color: #64748b; border: none; background: transparent; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; }
         .tab-btn.active { background: var(--card); color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
@@ -30,7 +28,6 @@
         .tab-content.active { display: block; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
-        /* --- استایل‌های برنامه مقایسه قیمت (تب اول) --- */
         .filter-search-group { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
         .search-box { flex: 2; min-width: 200px; }
         .search-box input { width: 100%; box-sizing: border-box; padding: 12px; border: 1.5px solid #3b82f6; border-radius: 8px; font-size: 1rem; }
@@ -65,7 +62,6 @@
         .loading-text { text-align: center; color: #f59e0b; font-size: 0.9rem; margin-top: 5px; display: none; }
         .loading { text-align: center; margin-top: 20px; display: none; }
 
-        /* --- استایل‌های ماشین‌حساب‌ها (تب دوم و سوم) --- */
         .card { background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 16px; border: 1px solid var(--border); }
         .form-group { margin-bottom: 16px; }
         label { display: block; margin-bottom: 8px; font-size: 0.9rem; font-weight: 600; color: #475569; }
@@ -85,7 +81,6 @@
         .suggestion-row:last-child { margin-bottom: 0; }
         .profit-row { font-weight: bold; color: var(--success); font-size: 0.9rem; margin-top: 8px; padding-top: 6px; border-top: 1px dashed #bbf7d0; }
 
-        /* --- استایل فوتر و Toast --- */
         .footer { text-align: center; font-size: 0.8rem; color: #9ca3af; padding: 15px 0; margin-top: auto; border-top: 1px solid #e5e7eb; }
         #toast { visibility: hidden; min-width: 200px; background-color: #10b981; color: #fff; text-align: center; border-radius: 30px; padding: 12px; position: fixed; z-index: 9999; left: 50%; bottom: 30px; transform: translateX(-50%); font-size: 0.9rem; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transition: opacity 0.3s, bottom 0.3s; }
         #toast.show { visibility: visible; opacity: 1; bottom: 50px; }
@@ -262,7 +257,6 @@
             return Math.round(amount).toLocaleString('en-US') + " تومان";
         }
 
-        // --- اسکریپت‌های تب اول ---
         let allProducts = [];
         async function loadProducts() {
             try {
@@ -307,22 +301,24 @@
                 const url1 = p[1];
                 const url2 = p[4];
                 
-                // ستون‌های دستی: I (ایندکس 8) و J (ایندکس 9)
                 const manualOld = p[8] ? Number(p[8]).toLocaleString('en-US') : '-';
                 const manualNew = p[9] ? Number(p[9]).toLocaleString('en-US') : '-';
 
                 const price1Id = `price1-${index}`;
                 const price2Id = `price2-${index}`;
+                
+                // استفاده از آخرین عنصر به عنوان ایندکس واقعی ردیف
+                const actualRowIndex = p[p.length - 1];
 
                 const card = document.createElement('div');
                 card.className = 'product-card';
-                card.id = `product-card-${p[11] || p[8]}`; // شناسه برای پیدا کردن کارت
+                card.id = `product-card-${actualRowIndex}`;
                 card.innerHTML = `
                     <div class="product-header">
                         <div class="title-container">
                             <span class="product-title">${productName}</span>
                             <button class="copy-btn" onclick="copyToClipboardText('${safeProductName}')" title="کپی نام محصول">📋</button>
-                            <button class="delete-btn" onclick="deleteProduct(${p[11] || p[8]})" title="حذف محصول">🗑️</button>
+                            <button class="delete-btn" onclick="deleteProduct(${actualRowIndex})" title="حذف محصول">🗑️</button>
                         </div>
                         <span class="status-badge ${statusClass}">${statusText}</span>
                     </div>
@@ -343,156 +339,4 @@
                         </div>
                     </div>
                     <div class="manual-price-box">
-                        <div>قیمت دستی قبل از تخفیف: <strong>${manualOld}</strong></div>
-                        <div>قیمت دستی بعد از تخفیف: <strong>${manualNew}</strong></div>
-                    </div>
-                    <button class="action-btn" onclick="updateProduct(${p[11] || p[8]}, '${url1}', '${url2}', ${p[2]}, ${p[5]}, '${p[9] || ''}')">🔄 به‌روزرسانی این محصول</button>
-                    <div class="loading-text" id="loading-${p[11] || p[8]}">در حال به‌روزرسانی... ⏳</div>
-                `;
-                list.appendChild(card);
-            });
-        }
-
-        function copyToClipboardText(text) {
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(text).then(() => showToast()).catch(err => fallbackCopy(text));
-            } else { fallbackCopy(text); }
-        }
-
-        async function addProduct() {
-            const u1 = document.getElementById('url1').value.trim();
-            const u2 = document.getElementById('url2').value.trim();
-            if (!u1 || !u2) return alert('لطفاً هر دو لینک را وارد کنید');
-            const btn = document.getElementById('addBtn');
-            btn.disabled = true;
-            document.getElementById('loading').style.display = 'block';
-            try {
-                await fetch('/compare', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url1: u1, url2: u2}) });
-                document.getElementById('url1').value = '';
-                document.getElementById('url2').value = '';
-                await loadProducts();
-            } catch (error) { alert('خطا: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
-        }
-
-        async function updateProduct(rowIndex, url1, url2, old_p1, old_p2, manual_new) {
-            const loadingText = document.getElementById(`loading-${rowIndex}`);
-            if (loadingText) loadingText.style.display = 'block';
-            
-            try {
-                const res = await fetch('/update-product', { 
-                    method: 'POST', 
-                    headers: {'Content-Type': 'application/json'}, 
-                    body: JSON.stringify({url1, url2, rowIndex, old_p1_current: old_p1, old_p2_current: old_p2, manual_new: manual_new}) 
-                });
-                await loadProducts();
-            } catch (error) { 
-                alert('خطا در به‌روزرسانی: ' + error.message); 
-            } finally { 
-                if (loadingText) loadingText.style.display = 'none'; 
-            }
-        }
-
-        async function deleteProduct(rowIndex) {
-            if (!confirm('آیا از حذف این محصول مطمئن هستید؟')) return;
-            try {
-                await fetch('/delete-product', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rowIndex: rowIndex}) });
-                await loadProducts();
-            } catch (error) { alert('خطا در حذف: ' + error.message); }
-        }
-
-        async function updateAll() {
-            const btn = document.getElementById('updateAllBtn');
-            btn.disabled = true;
-            document.getElementById('loading').style.display = 'block';
-            try {
-                const res = await fetch('/update-all', { method: 'POST' });
-                const data = await res.json();
-                if (data.status === 'completed') alert('همه محصولات به‌روزرسانی شدند!');
-                else alert('خطا: ' + (data.error || 'نامشخص'));
-                await loadProducts();
-            } catch (error) { alert('خطای شبکه: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
-        }
-
-        // --- اسکریپت‌های تب دوم ---
-        function formatInput(input) {
-            let value = input.value.replace(/,/g, '');
-            if (value === '') { input.value = ''; calculate(); return; }
-            let num = parseInt(value, 10);
-            if (!isNaN(num)) { input.value = num.toLocaleString('en-US'); }
-            calculate();
-        }
-
-        function calculate() {
-            let buyPriceRaw = document.getElementById('buyPrice').value.replace(/,/g, '');
-            const buyPrice = parseFloat(buyPriceRaw) || 0;
-            let feeRaw = document.getElementById('feePercent').value.replace(/,/g, '');
-            const feePercent = parseFloat(feeRaw) || 0;
-
-            if (buyPrice <= 0) { document.getElementById('results').style.display = 'none'; return; }
-            document.getElementById('results').style.display = 'block';
-
-            const getSellPrice = (fee) => (fee >= 100) ? 0 : buyPrice / (1 - (fee / 100));
-            const baseSell = getSellPrice(feePercent);
-            const baseFeeCut = baseSell * (feePercent / 100);
-            
-            document.getElementById('outCurrentPrice').innerText = formatMoneyEnglish(baseSell);
-            document.getElementById('outFeeCut').innerText = formatMoneyEnglish(baseFeeCut);
-            document.getElementById('outProfit').innerText = formatMoneyEnglish(buyPrice);
-
-            const suggestionsContainer = document.getElementById('suggestions-container');
-            suggestionsContainer.innerHTML = '';
-            const profitMargins = [1, 2, 4]; 
-
-            profitMargins.forEach((margin, index) => {
-                const newSell = baseSell * (1 + (margin / 100));
-                const platformFeeDeducted = newSell * (feePercent / 100);
-                const finalReceived = newSell - platformFeeDeducted;
-                const profitComparedToBuy = finalReceived - buyPrice;
-                const uniqueId = `suggestion-price-${index}`;
-
-                const box = document.createElement('div');
-                box.className = 'suggestion-box';
-                box.innerHTML = `
-                    <div class="suggestion-header">پیشنهاد ${index + 1} (با ${margin}٪ سود بیشتر)</div>
-                    <div class="suggestion-row">
-                        <span style="display: flex; align-items: center;">مبلغ فروش پیشنهادی: <button class="copy-btn" onclick="copyToClipboard('${uniqueId}')" title="کپی مبلغ">📋</button></span>
-                        <span style="font-weight: bold;" id="${uniqueId}">${formatMoneyEnglish(newSell)}</span>
-                    </div>
-                    <div class="suggestion-row"><span>کارمزد کسر شده (${feePercent}٪):</span><span style="color: var(--danger);">${formatMoneyEnglish(platformFeeDeducted)}</span></div>
-                    <div class="suggestion-row"><span>مبلغ دریافتی نهایی:</span><span>${formatMoneyEnglish(finalReceived)}</span></div>
-                    <div class="suggestion-row profit-row"><span>سود نسبت به خرید:</span><span>${formatMoneyEnglish(profitComparedToBuy)}</span></div>
-                `;
-                suggestionsContainer.appendChild(box);
-            });
-        }
-
-        // --- اسکریپت‌های تب سوم ---
-        function formatTargetInput(input) {
-            let value = convertToEnglishDigits(input.value).replace(/,/g, '');
-            if (value === '') { input.value = ''; calculateDiscount(); return; }
-            let num = parseInt(value, 10);
-            if (!isNaN(num)) { input.value = num.toLocaleString('en-US'); }
-            calculateDiscount();
-        }
-
-        function calculateDiscount() {
-            let targetRaw = convertToEnglishDigits(document.getElementById('targetPrice').value).replace(/,/g, '');
-            const targetPrice = parseFloat(targetRaw) || 0;
-            let discountRaw = convertToEnglishDigits(document.getElementById('discountPercent').value).replace(/,/g, '');
-            const discountPercent = parseFloat(discountRaw) || 0;
-
-            if (targetPrice <= 0 || discountPercent >= 100) { document.getElementById('discountResults').style.display = 'none'; return; }
-            document.getElementById('discountResults').style.display = 'block';
-
-            const originalPrice = targetPrice / (1 - (discountPercent / 100));
-            const discountAmount = originalPrice - targetPrice;
-
-            document.getElementById('outOriginalPrice').innerText = formatMoneyEnglish(originalPrice);
-            document.getElementById('outDiscountAmount').innerText = formatMoneyEnglish(discountAmount);
-            document.getElementById('outDiscountPercent').innerText = discountPercent + "٪";
-        }
-
-        loadProducts();
-    </script>
-</body>
-</html>
+                        <div>
