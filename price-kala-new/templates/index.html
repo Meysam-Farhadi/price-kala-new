@@ -259,4 +259,400 @@
         function convertToEnglishDigits(str) {
             str = str.toString();
             return str.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-                      .replace(/[
+                      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+        }
+
+        function copyToClipboard(elementId) {
+            let textToCopy = document.getElementById(elementId).innerText;
+            textToCopy = textToCopy.replace(" تومان", "").trim();
+            textToCopy = convertToEnglishDigits(textToCopy);
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(textToCopy).then(() => showToast()).catch(err => fallbackCopy(textToCopy));
+            } else {
+                fallbackCopy(textToCopy);
+            }
+        }
+
+        function fallbackCopy(text) {
+            let textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try { document.execCommand('copy'); showToast(); } catch (err) { alert('کپی نشد.'); }
+            document.body.removeChild(textArea);
+        }
+
+        function showToast() {
+            let toast = document.getElementById("toast");
+            toast.className = "show";
+            setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 2500);
+        }
+
+        function showFloatingNotification(message, duration = 10000) {
+            const notification = document.getElementById('floatingNotification');
+            notification.textContent = message;
+            notification.classList.add('show');
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, duration);
+        }
+
+        function formatMoneyEnglish(amount) {
+            if (isNaN(amount) || amount === Infinity) return "-";
+            return Math.round(amount).toLocaleString('en-US') + " تومان";
+        }
+
+        let allProducts = [];
+        async function loadProducts() {
+            try {
+                const res = await fetch('/get-products');
+                const data = await res.json();
+                allProducts = data.products || [];
+                applyFilters();
+            } catch (e) { console.error(e); }
+        }
+
+        function applyFilters() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+            let filtered = allProducts;
+            if (query) filtered = filtered.filter(p => (p[0] || '').toLowerCase().includes(query));
+            if (statusFilter !== 'all') filtered = filtered.filter(p => (p[7] || 'جدید') === statusFilter);
+            renderProducts(filtered);
+        }
+
+        function toggleSelect(rowIndex, checkbox) {
+            if (checkbox.checked) {
+                if (!selectedRows.includes(rowIndex)) selectedRows.push(rowIndex);
+            } else {
+                selectedRows = selectedRows.filter(r => r !== rowIndex);
+            }
+            updateFab();
+            const card = document.getElementById(`product-card-${rowIndex}`);
+            if (card) {
+                if (checkbox.checked) card.classList.add('selected');
+                else card.classList.remove('selected');
+            }
+        }
+
+        function updateFab() {
+            const fab = document.getElementById('fabContainer');
+            const countSpan = document.getElementById('selectedCount');
+            if (selectedRows.length > 0) {
+                fab.style.display = 'block';
+                countSpan.textContent = selectedRows.length;
+            } else {
+                fab.style.display = 'none';
+            }
+        }
+
+        function renderProducts(products) {
+            const list = document.getElementById('productList');
+            list.innerHTML = '';
+            if (products.length === 0) {
+                list.innerHTML = '<p style="text-align:center; color:#6b7280;">محصولی یافت نشد.</p>';
+                return;
+            }
+            products.forEach((p, index) => {
+                const fmt = (val) => {
+                    if (val === null || val === undefined || val === '') return '<span class="price-na">ناموجود</span>';
+                    const num = Number(String(val).replace(/,/g, ''));
+                    if (isNaN(num) || num === 0) return '<span class="price-na">ناموجود</span>';
+                    return num.toLocaleString('en-US');
+                };
+                
+                let statusText = p[7] || 'جدید';
+                let statusClass = 'status-new';
+                if (statusText === 'افزایش') statusClass = 'status-up';
+                else if (statusText === 'کاهش') statusClass = 'status-down';
+                else if (statusText === 'بدون تغییر') statusClass = 'status-same';
+                else if (statusText === 'ناموجود' || statusText === 'ناموجود شد' || statusText === 'همچنان ناموجود') statusClass = 'status-unavailable';
+
+                const productName = p[0] || 'محصول ' + (index + 1);
+                const safeProductName = productName.replace(/'/g, "\\'");
+                const url1 = p[1];
+                const url2 = p[4];
+                
+                let manualOld = '-';
+                let manualNew = '-';
+                try {
+                    if (p[8] !== null && p[8] !== undefined && p[8] !== '' && !isNaN(Number(String(p[8]).replace(/,/g, '')))) {
+                        manualOld = Number(String(p[8]).replace(/,/g, '')).toLocaleString('en-US');
+                    }
+                    if (p[9] !== null && p[9] !== undefined && p[9] !== '' && !isNaN(Number(String(p[9]).replace(/,/g, '')))) {
+                        manualNew = Number(String(p[9]).replace(/,/g, '')).toLocaleString('en-US');
+                    }
+                } catch (e) { console.log(e); }
+
+                const price1Id = `price1-${index}`;
+                const price2Id = `price2-${index}`;
+                const actualRowIndex = p[p.length - 1];
+                const isSelected = selectedRows.includes(actualRowIndex);
+
+                const card = document.createElement('div');
+                card.className = `product-card ${isSelected ? 'selected' : ''}`;
+                card.id = `product-card-${actualRowIndex}`;
+                card.innerHTML = `
+                    <div class="product-header">
+                        <div class="title-container">
+                            <input type="checkbox" class="select-checkbox" onchange="toggleSelect(${actualRowIndex}, this)" ${isSelected ? 'checked' : ''}>
+                            <span class="product-title">${productName}</span>
+                            <button class="copy-btn" onclick="copyToClipboardText('${safeProductName}')" title="کپی نام محصول">📋</button>
+                            <button class="delete-btn" onclick="deleteProduct(${actualRowIndex})" title="حذف محصول">🗑️</button>
+                        </div>
+                        <span class="status-badge ${statusClass}">${statusText}</span>
+                    </div>
+                    <div class="site-row">
+                        <a href="${url1}" target="_blank" class="site-name">Supplier:</a>
+                        <div class="price-values">
+                            <span class="price-current" id="${price1Id}">${fmt(p[2])}</span>
+                            <button class="copy-btn" onclick="copyToClipboard('${price1Id}')" title="کپی قیمت">📋</button>
+                            <span class="price-old">${fmt(p[3])}</span>
+                        </div>
+                    </div>
+                    <div class="site-row">
+                        <a href="${url2}" target="_blank" class="site-name">Shop:</a>
+                        <div class="price-values">
+                            <span class="price-current" id="${price2Id}">${fmt(p[5])}</span>
+                            <button class="copy-btn" onclick="copyToClipboard('${price2Id}')" title="کپی قیمت">📋</button>
+                            <span class="price-old">${fmt(p[6])}</span>
+                        </div>
+                    </div>
+                    <div class="manual-price-box">
+                        <div>مبنای قیمت گذاری بدون تخفیف: <strong>${manualOld}</strong></div>
+                        <div>مبنای قیمت گذاری با تخفیف: <strong>${manualNew}</strong></div>
+                    </div>
+                    <div class="price-change-notice" id="notice-${actualRowIndex}"></div>
+                    <button class="action-btn" onclick="updateProduct(${actualRowIndex}, '${url1}', '${url2}', ${p[2]}, ${p[5]}, '${p[9] || ''}', '${statusText}')">🔄 به‌روزرسانی این محصول</button>
+                    <div class="loading-text" id="loading-${actualRowIndex}">در حال به‌روزرسانی... ⏳</div>
+                `;
+                list.appendChild(card);
+            });
+            updateFab();
+        }
+
+        function copyToClipboardText(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => showToast()).catch(err => fallbackCopy(text));
+            } else { fallbackCopy(text); }
+        }
+
+        async function addProduct() {
+            const u1 = document.getElementById('url1').value.trim();
+            const u2 = document.getElementById('url2').value.trim();
+            if (!u1 || !u2) return alert('لطفاً هر دو لینک را وارد کنید');
+            const btn = document.getElementById('addBtn');
+            btn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            try {
+                await fetch('/compare', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url1: u1, url2: u2}) });
+                document.getElementById('url1').value = '';
+                document.getElementById('url2').value = '';
+                await loadProducts();
+            } catch (error) { alert('خطا: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
+        }
+
+        async function updateProduct(rowIndex, url1, url2, old_p1, old_p2, manual_new, old_status) {
+            const loadingText = document.getElementById(`loading-${rowIndex}`);
+            if (loadingText) loadingText.style.display = 'block';
+            
+            try {
+                let safeManualNew = 0;
+                if (manual_new && !isNaN(Number(String(manual_new).replace(/,/g, '')))) {
+                    safeManualNew = Number(String(manual_new).replace(/,/g, ''));
+                }
+                
+                const res = await fetch('/update-product', { 
+                    method: 'POST', 
+                    headers: {'Content-Type': 'application/json'}, 
+                    body: JSON.stringify({url1, url2, rowIndex, old_p1_current: old_p1, old_p2_current: old_p2, manual_new: safeManualNew, old_status: old_status}) 
+                });
+                const data = await res.json();
+                
+                const notice = document.getElementById(`notice-${rowIndex}`);
+                if (notice && data.new_status) {
+                    if (data.new_status === 'ناموجود شد') {
+                        notice.textContent = '⚠️ این محصول ناموجود شد!';
+                        notice.className = 'price-change-notice unavailable';
+                        notice.style.display = 'block';
+                    } else if (data.new_status === 'همچنان ناموجود') {
+                        notice.textContent = '⚠️ همچنان ناموجود است.';
+                        notice.className = 'price-change-notice unavailable';
+                        notice.style.display = 'block';
+                    } else if (data.new_status === 'افزایش') {
+                        notice.textContent = '⬆️ قیمت افزایش یافت.';
+                        notice.className = 'price-change-notice';
+                        notice.style.display = 'block';
+                    } else if (data.new_status === 'کاهش') {
+                        notice.textContent = '⬇️ قیمت کاهش یافت.';
+                        notice.className = 'price-change-notice';
+                        notice.style.display = 'block';
+                    } else {
+                        notice.textContent = '✅ قیمت‌ها بدون تغییر بوده.';
+                        notice.className = 'price-change-notice unchanged';
+                        notice.style.display = 'block';
+                    }
+                    // ماندگاری 15 دقیقه
+                    setTimeout(() => { notice.style.display = 'none'; }, 15 * 60 * 1000);
+                }
+                
+                // نمایش نوتیفیکیشن شناور
+                showFloatingNotification(`محصول به‌روزرسانی شد: ${data.new_status}`, 10000);
+                
+                await loadProducts();
+            } catch (error) { 
+                alert('خطا در به‌روزرسانی: ' + error.message); 
+            } finally { 
+                if (loadingText) loadingText.style.display = 'none'; 
+            }
+        }
+
+        async function deleteProduct(rowIndex) {
+            if (!confirm('آیا از حذف این محصول مطمئن هستید؟')) return;
+            try {
+                await fetch('/delete-product', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rowIndex: rowIndex}) });
+                selectedRows = selectedRows.filter(r => r !== rowIndex);
+                await loadProducts();
+            } catch (error) { alert('خطا در حذف: ' + error.message); }
+        }
+
+        async function updateAll() {
+            const btn = document.getElementById('updateAllBtn');
+            btn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            try {
+                const res = await fetch('/update-all', { method: 'POST' });
+                const data = await res.json();
+                if (data.status === 'completed') {
+                    if (data.changed_count > 0) {
+                        showFloatingNotification(`${data.changed_count} محصول تغییرات داشته‌اند.`, 15000);
+                    } else {
+                        showFloatingNotification('لیست محصولات بدون تغییر است.', 15000);
+                    }
+                } else {
+                    alert('خطا: ' + (data.error || 'نامشخص'));
+                }
+                await loadProducts();
+            } catch (error) { alert('خطای شبکه: ' + error.message); } finally { btn.disabled = false; document.getElementById('loading').style.display = 'none'; }
+        }
+
+        async function updateSelected() {
+            if (selectedRows.length === 0) return;
+            
+            const fabBtn = document.getElementById('fabBtn');
+            fabBtn.disabled = true;
+            fabBtn.innerHTML = '<span>⏳</span> در حال به‌روزرسانی...';
+            
+            try {
+                const res = await fetch('/update-selected', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({rows: selectedRows})
+                });
+                const data = await res.json();
+                
+                if (data.status === 'completed') {
+                    if (data.changed_count > 0) {
+                        showFloatingNotification(`${data.changed_count} محصول از موارد انتخاب‌شده تغییرات داشته‌اند.`, 15000);
+                    } else {
+                        showFloatingNotification('محصولات انتخاب‌شده بدون تغییر هستند.', 15000);
+                    }
+                    selectedRows = [];
+                    updateFab();
+                    await loadProducts();
+                } else {
+                    alert('خطا: ' + (data.error || 'نامشخص'));
+                }
+            } catch (error) {
+                alert('خطای شبکه: ' + error.message);
+            } finally {
+                fabBtn.disabled = false;
+                fabBtn.innerHTML = '<span>🔄</span> به‌روزرسانی <span id="selectedCount">0</span> محصول';
+                document.getElementById('selectedCount').textContent = selectedRows.length;
+            }
+        }
+
+        function formatInput(input) {
+            let value = input.value.replace(/,/g, '');
+            if (value === '') { input.value = ''; calculate(); return; }
+            let num = parseInt(value, 10);
+            if (!isNaN(num)) { input.value = num.toLocaleString('en-US'); }
+            calculate();
+        }
+
+        function calculate() {
+            let buyPriceRaw = document.getElementById('buyPrice').value.replace(/,/g, '');
+            const buyPrice = parseFloat(buyPriceRaw) || 0;
+            let feeRaw = document.getElementById('feePercent').value.replace(/,/g, '');
+            const feePercent = parseFloat(feeRaw) || 0;
+
+            if (buyPrice <= 0) { document.getElementById('results').style.display = 'none'; return; }
+            document.getElementById('results').style.display = 'block';
+
+            const getSellPrice = (fee) => (fee >= 100) ? 0 : buyPrice / (1 - (fee / 100));
+            const baseSell = getSellPrice(feePercent);
+            const baseFeeCut = baseSell * (feePercent / 100);
+            
+            document.getElementById('outCurrentPrice').innerText = formatMoneyEnglish(baseSell);
+            document.getElementById('outFeeCut').innerText = formatMoneyEnglish(baseFeeCut);
+            document.getElementById('outProfit').innerText = formatMoneyEnglish(buyPrice);
+
+            const suggestionsContainer = document.getElementById('suggestions-container');
+            suggestionsContainer.innerHTML = '';
+            const profitMargins = [1, 2, 4]; 
+
+            profitMargins.forEach((margin, index) => {
+                const newSell = baseSell * (1 + (margin / 100));
+                const platformFeeDeducted = newSell * (feePercent / 100);
+                const finalReceived = newSell - platformFeeDeducted;
+                const profitComparedToBuy = finalReceived - buyPrice;
+                const uniqueId = `suggestion-price-${index}`;
+
+                const box = document.createElement('div');
+                box.className = 'suggestion-box';
+                box.innerHTML = `
+                    <div class="suggestion-header">پیشنهاد ${index + 1} (با ${margin}٪ سود بیشتر)</div>
+                    <div class="suggestion-row">
+                        <span style="display: flex; align-items: center;">مبلغ فروش پیشنهادی: <button class="copy-btn" onclick="copyToClipboard('${uniqueId}')" title="کپی مبلغ">📋</button></span>
+                        <span style="font-weight: bold;" id="${uniqueId}">${formatMoneyEnglish(newSell)}</span>
+                    </div>
+                    <div class="suggestion-row"><span>کارمزد کسر شده (${feePercent}٪):</span><span style="color: var(--danger);">${formatMoneyEnglish(platformFeeDeducted)}</span></div>
+                    <div class="suggestion-row"><span>مبلغ دریافتی نهایی:</span><span>${formatMoneyEnglish(finalReceived)}</span></div>
+                    <div class="suggestion-row profit-row"><span>سود نسبت به خرید:</span><span>${formatMoneyEnglish(profitComparedToBuy)}</span></div>
+                `;
+                suggestionsContainer.appendChild(box);
+            });
+        }
+
+        function formatTargetInput(input) {
+            let value = convertToEnglishDigits(input.value).replace(/,/g, '');
+            if (value === '') { input.value = ''; calculateDiscount(); return; }
+            let num = parseInt(value, 10);
+            if (!isNaN(num)) { input.value = num.toLocaleString('en-US'); }
+            calculateDiscount();
+        }
+
+        function calculateDiscount() {
+            let targetRaw = convertToEnglishDigits(document.getElementById('targetPrice').value).replace(/,/g, '');
+            const targetPrice = parseFloat(targetRaw) || 0;
+            let discountRaw = convertToEnglishDigits(document.getElementById('discountPercent').value).replace(/,/g, '');
+            const discountPercent = parseFloat(discountRaw) || 0;
+
+            if (targetPrice <= 0 || discountPercent >= 100) { document.getElementById('discountResults').style.display = 'none'; return; }
+            document.getElementById('discountResults').style.display = 'block';
+
+            const originalPrice = targetPrice / (1 - (discountPercent / 100));
+            const discountAmount = originalPrice - targetPrice;
+
+            document.getElementById('outOriginalPrice').innerText = formatMoneyEnglish(originalPrice);
+            document.getElementById('outDiscountAmount').innerText = formatMoneyEnglish(discountAmount);
+            document.getElementById('outDiscountPercent').innerText = discountPercent + "٪";
+        }
+
+        loadProducts();
+    </script>
+</body>
+</html>
