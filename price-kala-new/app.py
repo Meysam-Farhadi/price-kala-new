@@ -98,23 +98,32 @@ def update_product():
         
         is_unavailable_now = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
         
+        # وضعیت ذخیره‌شده در شیت: فقط "ناموجود" یا "بروزرسانی"
+        status_for_sheet = "ناموجود" if is_unavailable_now else "بروزرسانی"
+        
+        # وضعیت نمایشی برای باکس اطلاع‌رسانی
         if is_unavailable_now:
             if old_status == 'ناموجود':
-                status = "همچنان ناموجود"
+                display_status = "همچنان ناموجود"
             else:
-                status = "ناموجود شد"
+                display_status = "ناموجود شد"
         else:
-            status = "بروزرسانی"
+            # تشخیص افزایش/کاهش بر اساس قیمت قبلی
+            old_p1 = data.get('old_p1_current', 0)
+            if p1_current and old_p1 and int(p1_current) != int(old_p1):
+                display_status = "افزایش" if int(p1_current) > int(old_p1) else "کاهش"
+            else:
+                display_status = "بدون تغییر"
 
         if SHEET_URL:
             payload = {
                 'action': 'update', 'rowIndex': row_index, 'name': name2, 
                 'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0, 
                 'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0,
-                'status': status
+                'status': status_for_sheet
             }
             requests.post(SHEET_URL, json=payload)
-        return jsonify({'status': 'ok', 'new_status': status})
+        return jsonify({'status': 'ok', 'new_status': display_status, 'sheet_status': status_for_sheet})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -146,6 +155,7 @@ def update_all():
             url1 = p[1]
             url2 = p[4]
             old_status = p[7] if len(p) > 7 else ''
+            old_p1 = p[2] if len(p) > 2 else 0
             
             try:
                 p1_current, p1_old = extract_kala_data(url1)
@@ -153,26 +163,23 @@ def update_all():
                 
                 is_unavailable_now = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
                 
+                status_for_sheet = "ناموجود" if is_unavailable_now else "بروزرسانی"
+                
+                # شمارش تغییرات
                 if is_unavailable_now:
-                    if old_status == 'ناموجود':
-                        status = "همچنان ناموجود"
-                    else:
-                        status = "ناموجود شد"
+                    if old_status != 'ناموجود':
                         changed_count += 1
                 else:
-                    status = "بروزرسانی"
-                    # بررسی تغییر قیمت
-                    old_p1 = p[2] if len(p) > 2 else 0
                     if p1_current and old_p1 and int(p1_current) != int(old_p1):
                         changed_count += 1
 
                 payload = {
                     'action': 'update', 'rowIndex': row_index, 'name': name2, 
                     'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0, 
-                    'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 'status': status
+                    'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 'status': status_for_sheet
                 }
                 requests.post(SHEET_URL, json=payload)
-                results.append({'row': row_index, 'status': 'success', 'new_status': status})
+                results.append({'row': row_index, 'status': 'success'})
                 time.sleep(1) 
             except Exception as e:
                 results.append({'row': row_index, 'status': 'error', 'message': str(e)})
@@ -205,6 +212,7 @@ def update_selected():
             url1 = p[1]
             url2 = p[4]
             old_status = p[7] if len(p) > 7 else ''
+            old_p1 = p[2] if len(p) > 2 else 0
             
             try:
                 p1_current, p1_old = extract_kala_data(url1)
@@ -212,15 +220,12 @@ def update_selected():
                 
                 is_unavailable_now = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
                 
+                status_for_sheet = "ناموجود" if is_unavailable_now else "بروزرسانی"
+                
                 if is_unavailable_now:
-                    if old_status == 'ناموجود':
-                        status = "همچنان ناموجود"
-                    else:
-                        status = "ناموجود شد"
+                    if old_status != 'ناموجود':
                         changed_count += 1
                 else:
-                    status = "بروزرسانی"
-                    old_p1 = p[2] if len(p) > 2 else 0
                     if p1_current and old_p1 and int(p1_current) != int(old_p1):
                         changed_count += 1
 
@@ -228,10 +233,10 @@ def update_selected():
                     'action': 'update', 'rowIndex': row_index, 'name': name2, 
                     'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0, 
                     'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 
-                    'status': status
+                    'status': status_for_sheet
                 }
                 requests.post(SHEET_URL, json=payload)
-                results.append({'row': row_index, 'status': 'success', 'new_status': status})
+                results.append({'row': row_index, 'status': 'success'})
                 time.sleep(1) 
             except Exception as e:
                 results.append({'row': row_index, 'status': 'error', 'message': str(e)})
