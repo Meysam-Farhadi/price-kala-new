@@ -291,7 +291,7 @@
             setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 2500);
         }
 
-        function showFloatingNotification(message, duration = 10000) {
+        function showFloatingNotification(message, duration = 15000) {
             const notification = document.getElementById('floatingNotification');
             notification.textContent = message;
             notification.classList.add('show');
@@ -495,11 +495,10 @@
                         notice.className = 'price-change-notice unchanged';
                         notice.style.display = 'block';
                     }
-                    // ماندگاری 15 دقیقه
-                    setTimeout(() => { notice.style.display = 'none'; }, 15 * 60 * 1000);
+                    // ماندگاری 1 دقیقه
+                    setTimeout(() => { notice.style.display = 'none'; }, 60 * 1000);
                 }
                 
-                // نمایش نوتیفیکیشن شناور
                 showFloatingNotification(`محصول به‌روزرسانی شد: ${data.new_status}`, 10000);
                 
                 await loadProducts();
