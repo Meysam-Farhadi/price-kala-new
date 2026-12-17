@@ -31,11 +31,9 @@ def extract_kala_data(url):
         res.raise_for_status()
         soup = BeautifulSoup(res.text, 'html.parser')
         
-        # بررسی وجود کلمه "ناموجود" در صفحه
-        page_text = soup.get_text()
-        if "ناموجود" in page_text:
+        if "ناموجود" in soup.get_text():
             return None, None
-        
+            
         current_meta = soup.find('meta', attrs={'name': 'product_price'})
         old_meta = soup.find('meta', attrs={'name': 'product_old_price'})
         current_price = int(re.sub(r'[^\d]', '', current_meta.get('content'))) if current_meta and current_meta.get('content') else None
@@ -50,7 +48,6 @@ def extract_basalam_data(url):
         res = requests.get(url, headers=headers, timeout=15)
         html_text = res.text
         
-        # بررسی وجود کلمه "ناموجود" در صفحه
         if "ناموجود" in html_text:
             return "نامشخص", None, None
             
@@ -99,11 +96,7 @@ def update_product():
         name2, p2_current, p2_old = extract_basalam_data(url2)
         
         is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
-        
-        if is_unavailable:
-            status = "ناموجود"
-        else:
-            status = "بروزرسانی"
+        status = "ناموجود" if is_unavailable else "بروزرسانی"
 
         if SHEET_URL:
             payload = {
@@ -148,11 +141,7 @@ def update_all():
                 name2, p2_current, p2_old = extract_basalam_data(url2)
                 
                 is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
-                
-                if is_unavailable:
-                    status = "ناموجود"
-                else:
-                    status = "بروزرسانی"
+                status = "ناموجود" if is_unavailable else "بروزرسانی"
 
                 payload = {
                     'action': 'update', 'rowIndex': row_index, 'name': name2, 
@@ -164,6 +153,52 @@ def update_all():
                 time.sleep(1) 
             except Exception as e:
                 results.append({'row': row_index, 'status': 'error', 'message': str(e)})
+        return jsonify({'status': 'completed', 'results': results})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/update-selected', methods=['POST'])
+def update_selected():
+    data = request.json
+    selected_rows = data.get('rows', [])
+    
+    if not SHEET_URL: return jsonify({'error': 'لینک شیت تنظیم نشده'}), 500
+    if not selected_rows: return jsonify({'error': 'هیچ محصولی انتخاب نشده است.'}), 400
+
+    try:
+        response = requests.get(SHEET_URL)
+        data_sheet = response.json()
+        products = data_sheet[1:] if len(data_sheet) > 1 else []
+        active_products = [p for p in products if len(p) < 11 or str(p[10]).upper() != 'TRUE']
+        
+        results = []
+        for p in active_products:
+            row_index = p[-1] if len(p) > 0 else None
+            if row_index not in selected_rows:
+                continue
+            
+            url1 = p[1]
+            url2 = p[4]
+            
+            try:
+                p1_current, p1_old = extract_kala_data(url1)
+                name2, p2_current, p2_old = extract_basalam_data(url2)
+                
+                is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
+                status = "ناموجود" if is_unavailable else "بروزرسانی"
+
+                payload = {
+                    'action': 'update', 'rowIndex': row_index, 'name': name2, 
+                    'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0, 
+                    'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 
+                    'status': status
+                }
+                requests.post(SHEET_URL, json=payload)
+                results.append({'row': row_index, 'status': 'success'})
+                time.sleep(1) 
+            except Exception as e:
+                results.append({'row': row_index, 'status': 'error', 'message': str(e)})
+                
         return jsonify({'status': 'completed', 'results': results})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
