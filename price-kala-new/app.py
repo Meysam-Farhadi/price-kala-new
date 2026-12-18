@@ -111,19 +111,28 @@ def extract_masterkala(url):
         # --- استخراج قیمت نهایی ---
         current_price = None
         
-        # روش اول: از JSON-LD
-        for script in soup.find_all('script', type='application/ld+json'):
-            try:
-                data = json.loads(script.string)
-                if isinstance(data, dict) and 'offers' in data:
-                    offer = data['offers']
-                    if isinstance(offer, dict) and 'price' in offer:
-                        current_price = int(re.sub(r'[^\d]', '', str(offer['price'])))
-                        break
-            except:
-                pass
+        # روش اول: تگ <b> با کلاس text-lg
+        price_tag = soup.find('b', class_=lambda x: x and 'text-lg' in x)
+        if price_tag:
+            price_text = price_tag.get_text(strip=True)
+            digits = re.sub(r'[^\d]', '', price_text)
+            if digits:
+                current_price = int(digits)
         
-        # روش دوم: جستجوی div/span با کلاس‌های قیمت نهایی
+        # روش دوم: از JSON-LD
+        if not current_price:
+            for script in soup.find_all('script', type='application/ld+json'):
+                try:
+                    data = json.loads(script.string)
+                    if isinstance(data, dict) and 'offers' in data:
+                        offer = data['offers']
+                        if isinstance(offer, dict) and 'price' in offer:
+                            current_price = int(re.sub(r'[^\d]', '', str(offer['price'])))
+                            break
+                except:
+                    pass
+        
+        # روش سوم: جستجوی div/span با کلاس‌های قیمت نهایی
         if not current_price:
             for cls in ['text-lg', 'font-bold', 'text-xl', 'price', 'final-price']:
                 price_tag = soup.find('div', class_=re.compile(cls))
@@ -134,14 +143,14 @@ def extract_masterkala(url):
                         current_price = int(digits)
                         break
         
-        # روش سوم: جستجوی متا تگ
+        # روش چهارم: جستجوی متا تگ
         if not current_price:
             meta_price = soup.find('meta', property='product:price:amount') or \
                          soup.find('meta', attrs={'name': 'product_price'})
             if meta_price and meta_price.get('content'):
                 current_price = int(re.sub(r'[^\d]', '', meta_price.get('content')))
         
-        # روش چهارم: از متن صفحه (همه اعداد کنار "تومان")
+        # روش پنجم: از متن صفحه
         if not current_price:
             price_matches = re.findall(r'([\d,]+)\s*تومان', page_text)
             if price_matches:
@@ -157,6 +166,10 @@ def extract_masterkala(url):
         if old_price and current_price:
             if old_price == current_price:
                 old_price = None
+        
+        # اگر قیمت خط‌خورده وجود نداشت، از قیمت نهایی استفاده کن
+        if not old_price and current_price:
+            old_price = current_price
         
         return current_price, old_price, name
     except Exception as e:
