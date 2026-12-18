@@ -4,6 +4,7 @@ from bs4 import BeautifulSoup
 import re
 import os
 import time
+import json
 
 app = Flask(__name__)
 SHEET_URL = os.environ.get('SHEET_URL')
@@ -24,7 +25,23 @@ def get_products():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-def extract_kala_data(url):
+# ============================================================
+# سیستم تشخیص هوشمند: بر اساس دامنه سایت تصمیم می‌گیرد
+# ============================================================
+def smart_extract_price(url):
+    """تشخیص خودکار نوع سایت و استخراج قیمت"""
+    url_lower = url.lower()
+    
+    if 'kala0098.com' in url_lower:
+        return extract_kala0098(url)
+    elif 'basalam.com' in url_lower:
+        return extract_basalam(url)
+    elif 'masterkala.com' in url_lower:
+        return extract_masterkala(url)
+    else:
+        return extract_generic(url)
+
+def extract_kala0098(url):
     try:
         headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
         res = requests.get(url, headers=headers, timeout=15)
@@ -32,24 +49,28 @@ def extract_kala_data(url):
         soup = BeautifulSoup(res.text, 'html.parser')
         
         if "ناموجود" in soup.get_text():
-            return None, None
+            return None, None, "نامشخص"
             
         current_meta = soup.find('meta', attrs={'name': 'product_price'})
         old_meta = soup.find('meta', attrs={'name': 'product_old_price'})
         current_price = int(re.sub(r'[^\d]', '', current_meta.get('content'))) if current_meta and current_meta.get('content') else None
         old_price = int(re.sub(r'[^\d]', '', old_meta.get('content'))) if old_meta and old_meta.get('content') else None
-        return current_price, old_price
+        
+        name_tag = soup.find('h1')
+        name = name_tag.get_text(strip=True) if name_tag else "نامشخص"
+        
+        return current_price, old_price, name
     except:
-        return None, None
+        return None, None, "نامشخص"
 
-def extract_basalam_data(url):
+def extract_basalam(url):
     try:
         headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
         res = requests.get(url, headers=headers, timeout=15)
         html_text = res.text
         
         if "ناموجود" in html_text:
-            return "نامشخص", None, None
+            return None, None, "نامشخص"
             
         name_match = re.search(r'"name"\s*:\s*"([^"]+)"', html_text)
         name = name_match.group(1) if name_match else "نامشخص"
@@ -57,9 +78,135 @@ def extract_basalam_data(url):
         old_match = re.search(r'"primaryPrice"\s*:\s*(\d+)', html_text)
         current_price = int(int(current_match.group(1)) / 10) if current_match else None
         old_price = int(int(old_match.group(1)) / 10) if old_match else None
-        return name, current_price, old_price
+        return current_price, old_price, name
     except:
-        return "نامشخص", None, None
+        return None, None, "نامشخص"
+
+def extract_masterkala(url):
+    """استخراج قیمت از سایت مسترکالا (masterkala.com)"""
+    try:
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+        res = requests.get(url, headers=headers, timeout=15)
+        res.raise_for_status()
+        soup = BeautifulSoup(res.text, 'html.parser')
+        page_text = soup.get_text()
+        
+        # بررسی ناموجودی
+        if "ناموجود" in page_text or "موجود نیست" in page_text:
+            return None, None, "نامشخص"
+        
+        # استخراج نام محصول
+        name_tag = soup.find('h1')
+        name = name_tag.get_text(strip=True) if name_tag else "نامشخص"
+        
+        # --- استخراج قیمت خط‌خورده (اصلی) ---
+        old_price = None
+        old_price_div = soup.find('div', class_=lambda x: x and 'line-through' in x)
+        if old_price_div:
+            old_text = old_price_div.get_text(strip=True)
+            old_digits = re.sub(r'[^\d]', '', old_text)
+            if old_digits:
+                old_price = int(old_digits)
+        
+        # --- استخراج قیمت نهایی ---
+        current_price = None
+        
+        # روش اول: از JSON-LD
+        for script in soup.find_all('script', type='application/ld+json'):
+            try:
+                data = json.loads(script.string)
+                if isinstance(data, dict) and 'offers' in data:
+                    offer = data['offers']
+                    if isinstance(offer, dict) and 'price' in offer:
+                        current_price = int(re.sub(r'[^\d]', '', str(offer['price'])))
+                        break
+            except:
+                pass
+        
+        # روش دوم: جستجوی div/span با کلاس‌های قیمت نهایی
+        if not current_price:
+            for cls in ['text-lg', 'font-bold', 'text-xl', 'price', 'final-price']:
+                price_tag = soup.find('div', class_=re.compile(cls))
+                if price_tag:
+                    price_text = price_tag.get_text(strip=True)
+                    digits = re.sub(r'[^\d]', '', price_text)
+                    if digits:
+                        current_price = int(digits)
+                        break
+        
+        # روش سوم: جستجوی متا تگ
+        if not current_price:
+            meta_price = soup.find('meta', property='product:price:amount') or \
+                         soup.find('meta', attrs={'name': 'product_price'})
+            if meta_price and meta_price.get('content'):
+                current_price = int(re.sub(r'[^\d]', '', meta_price.get('content')))
+        
+        # روش چهارم: از متن صفحه (همه اعداد کنار "تومان")
+        if not current_price:
+            price_matches = re.findall(r'([\d,]+)\s*تومان', page_text)
+            if price_matches:
+                numbers = [int(re.sub(r'[^\d]', '', p)) for p in price_matches if re.sub(r'[^\d]', '', p)]
+                if numbers:
+                    if old_price:
+                        numbers = [n for n in numbers if n != old_price]
+                    if numbers:
+                        numbers.sort()
+                        current_price = numbers[0]
+        
+        # اگر قیمت خط‌خورده با قیمت نهایی برابر بود، یعنی تخفیف ندارد
+        if old_price and current_price:
+            if old_price == current_price:
+                old_price = None
+        
+        return current_price, old_price, name
+    except Exception as e:
+        print(f"Error in masterkala: {e}")
+        return None, None, "نامشخص"
+
+def extract_generic(url):
+    """روش عمومی برای سایت‌های ناشناخته"""
+    try:
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+        res = requests.get(url, headers=headers, timeout=15)
+        soup = BeautifulSoup(res.text, 'html.parser')
+        
+        if "ناموجود" in soup.get_text() or "ناموجود" in res.text:
+            return None, None, "نامشخص"
+        
+        price = None
+        old_price = None
+        
+        meta_price = soup.find('meta', property='product:price:amount') or \
+                     soup.find('meta', attrs={'name': 'product_price'}) or \
+                     soup.find('meta', attrs={'name': 'price'})
+        if meta_price and meta_price.get('content'):
+            price = int(re.sub(r'[^\d]', '', meta_price.get('content')))
+        
+        meta_old = soup.find('meta', property='product:original_price:amount') or \
+                   soup.find('meta', attrs={'name': 'product_old_price'})
+        if meta_old and meta_old.get('content'):
+            old_price = int(re.sub(r'[^\d]', '', meta_old.get('content')))
+        
+        if not price:
+            for script in soup.find_all('script', type='application/ld+json'):
+                try:
+                    data = json.loads(script.string)
+                    if 'offers' in data and 'price' in data['offers']:
+                        price = int(re.sub(r'[^\d]', '', str(data['offers']['price'])))
+                        break
+                except:
+                    pass
+        
+        name_tag = soup.find('h1')
+        name = name_tag.get_text(strip=True) if name_tag else "نامشخص"
+        
+        return price, old_price, name
+    except:
+        return None, None, "نامشخص"
+
+# ============================================================
+# API های اصلی
+# ============================================================
 
 @app.route('/compare', methods=['POST'])
 def compare_prices():
@@ -68,16 +215,18 @@ def compare_prices():
     url2 = data.get('url2')
     if not url1 or not url2: return jsonify({'error': 'لطفاً هر دو لینک را وارد کنید.'}), 400
     try:
-        p1_current, p1_old = extract_kala_data(url1)
-        name2, p2_current, p2_old = extract_basalam_data(url2)
+        p1_current, p1_old, name1 = smart_extract_price(url1)
+        p2_current, p2_old, name2 = smart_extract_price(url2)
         
         is_unavailable = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
         status = 'ناموجود' if is_unavailable else 'جدید'
         
         if SHEET_URL:
             payload = {
-                'action': 'add', 'name': name2, 'site1': url1, 'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0,
-                'site2': url2, 'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 'status': status
+                'action': 'add', 'name': name1 if name1 != "نامشخص" else name2, 
+                'site1': url1, 'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0,
+                'site2': url2, 'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 
+                'status': status
             }
             requests.post(SHEET_URL, json=payload)
         return jsonify({'status': 'ok'})
@@ -93,22 +242,18 @@ def update_product():
     old_status = data.get('old_status', '')
     
     try:
-        p1_current, p1_old = extract_kala_data(url1)
-        name2, p2_current, p2_old = extract_basalam_data(url2)
+        p1_current, p1_old, name1 = smart_extract_price(url1)
+        p2_current, p2_old, name2 = smart_extract_price(url2)
         
         is_unavailable_now = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
-        
-        # وضعیت ذخیره‌شده در شیت: فقط "ناموجود" یا "بروزرسانی"
         status_for_sheet = "ناموجود" if is_unavailable_now else "بروزرسانی"
         
-        # وضعیت نمایشی برای باکس اطلاع‌رسانی
         if is_unavailable_now:
             if old_status == 'ناموجود':
                 display_status = "همچنان ناموجود"
             else:
                 display_status = "ناموجود شد"
         else:
-            # تشخیص افزایش/کاهش بر اساس قیمت قبلی
             old_p1 = data.get('old_p1_current', 0)
             if p1_current and old_p1 and int(p1_current) != int(old_p1):
                 display_status = "افزایش" if int(p1_current) > int(old_p1) else "کاهش"
@@ -117,7 +262,7 @@ def update_product():
 
         if SHEET_URL:
             payload = {
-                'action': 'update', 'rowIndex': row_index, 'name': name2, 
+                'action': 'update', 'rowIndex': row_index, 'name': name1 if name1 != "نامشخص" else name2, 
                 'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0, 
                 'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0,
                 'status': status_for_sheet
@@ -158,14 +303,12 @@ def update_all():
             old_p1 = p[2] if len(p) > 2 else 0
             
             try:
-                p1_current, p1_old = extract_kala_data(url1)
-                name2, p2_current, p2_old = extract_basalam_data(url2)
+                p1_current, p1_old, name1 = smart_extract_price(url1)
+                p2_current, p2_old, name2 = smart_extract_price(url2)
                 
                 is_unavailable_now = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
-                
                 status_for_sheet = "ناموجود" if is_unavailable_now else "بروزرسانی"
                 
-                # شمارش تغییرات
                 if is_unavailable_now:
                     if old_status != 'ناموجود':
                         changed_count += 1
@@ -174,9 +317,10 @@ def update_all():
                         changed_count += 1
 
                 payload = {
-                    'action': 'update', 'rowIndex': row_index, 'name': name2, 
+                    'action': 'update', 'rowIndex': row_index, 'name': name1 if name1 != "نامشخص" else name2, 
                     'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0, 
-                    'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 'status': status_for_sheet
+                    'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 
+                    'status': status_for_sheet
                 }
                 requests.post(SHEET_URL, json=payload)
                 results.append({'row': row_index, 'status': 'success'})
@@ -215,11 +359,10 @@ def update_selected():
             old_p1 = p[2] if len(p) > 2 else 0
             
             try:
-                p1_current, p1_old = extract_kala_data(url1)
-                name2, p2_current, p2_old = extract_basalam_data(url2)
+                p1_current, p1_old, name1 = smart_extract_price(url1)
+                p2_current, p2_old, name2 = smart_extract_price(url2)
                 
                 is_unavailable_now = (p1_current is None or p1_current == 0) or (p2_current is None or p2_current == 0)
-                
                 status_for_sheet = "ناموجود" if is_unavailable_now else "بروزرسانی"
                 
                 if is_unavailable_now:
@@ -230,7 +373,7 @@ def update_selected():
                         changed_count += 1
 
                 payload = {
-                    'action': 'update', 'rowIndex': row_index, 'name': name2, 
+                    'action': 'update', 'rowIndex': row_index, 'name': name1 if name1 != "نامشخص" else name2, 
                     'price1_current': p1_current if p1_current else 0, 'price1_old': p1_old if p1_old else 0, 
                     'price2_current': p2_current if p2_current else 0, 'price2_old': p2_old if p2_old else 0, 
                     'status': status_for_sheet
