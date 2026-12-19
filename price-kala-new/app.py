@@ -91,10 +91,6 @@ def extract_masterkala(url):
         soup = BeautifulSoup(res.text, 'html.parser')
         page_text = soup.get_text()
         
-        # بررسی ناموجودی
-        if "ناموجود" in page_text or "موجود نیست" in page_text:
-            return None, None, "نامشخص"
-        
         # استخراج نام محصول
         name_tag = soup.find('h1')
         name = name_tag.get_text(strip=True) if name_tag else "نامشخص"
@@ -161,6 +157,10 @@ def extract_masterkala(url):
                     if numbers:
                         numbers.sort()
                         current_price = numbers[0]
+        
+        # --- تشخیص ناموجودی بر اساس قیمت ---
+        if not current_price or current_price == 0:
+            return None, None, name
         
         # اگر قیمت خط‌خورده با قیمت نهایی برابر بود، یعنی تخفیف ندارد
         if old_price and current_price:
