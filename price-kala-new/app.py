@@ -91,6 +91,19 @@ def extract_masterkala(url):
         soup = BeautifulSoup(res.text, 'html.parser')
         page_text = soup.get_text()
         
+        # تابع کمکی برای تبدیل اعداد فارسی به انگلیسی
+        def convert_to_english(text):
+            if not text:
+                return ''
+            text = str(text)
+            persian_digits = '۰۱۲۳۴۵۶۷۸۹'
+            arabic_digits = '٠١٢٣٤٥٦٧٨٩'
+            for i, d in enumerate(persian_digits):
+                text = text.replace(d, str(i))
+            for i, d in enumerate(arabic_digits):
+                text = text.replace(d, str(i))
+            return text
+        
         # استخراج نام محصول
         name_tag = soup.find('h1')
         name = name_tag.get_text(strip=True) if name_tag else "نامشخص"
@@ -99,7 +112,7 @@ def extract_masterkala(url):
         old_price = None
         old_price_div = soup.find('div', class_=lambda x: x and 'line-through' in x)
         if old_price_div:
-            old_text = old_price_div.get_text(strip=True)
+            old_text = convert_to_english(old_price_div.get_text(strip=True))
             old_digits = re.sub(r'[^\d]', '', old_text)
             if old_digits:
                 old_price = int(old_digits)
@@ -110,7 +123,7 @@ def extract_masterkala(url):
         # روش اول: تگ <b> با کلاس text-lg
         price_tag = soup.find('b', class_=lambda x: x and 'text-lg' in x)
         if price_tag:
-            price_text = price_tag.get_text(strip=True)
+            price_text = convert_to_english(price_tag.get_text(strip=True))
             digits = re.sub(r'[^\d]', '', price_text)
             if digits:
                 current_price = int(digits)
@@ -133,7 +146,7 @@ def extract_masterkala(url):
             for cls in ['text-lg', 'font-bold', 'text-xl', 'price', 'final-price']:
                 price_tag = soup.find('div', class_=re.compile(cls))
                 if price_tag:
-                    price_text = price_tag.get_text(strip=True)
+                    price_text = convert_to_english(price_tag.get_text(strip=True))
                     digits = re.sub(r'[^\d]', '', price_text)
                     if digits:
                         current_price = int(digits)
@@ -144,11 +157,12 @@ def extract_masterkala(url):
             meta_price = soup.find('meta', property='product:price:amount') or \
                          soup.find('meta', attrs={'name': 'product_price'})
             if meta_price and meta_price.get('content'):
-                current_price = int(re.sub(r'[^\d]', '', meta_price.get('content')))
+                current_price = int(re.sub(r'[^\d]', '', convert_to_english(meta_price.get('content'))))
         
         # روش پنجم: از متن صفحه
         if not current_price:
-            price_matches = re.findall(r'([\d,]+)\s*تومان', page_text)
+            page_text_en = convert_to_english(page_text)
+            price_matches = re.findall(r'([\d,]+)\s*تومان', page_text_en)
             if price_matches:
                 numbers = [int(re.sub(r'[^\d]', '', p)) for p in price_matches if re.sub(r'[^\d]', '', p)]
                 if numbers:
@@ -157,6 +171,13 @@ def extract_masterkala(url):
                     if numbers:
                         numbers.sort()
                         current_price = numbers[0]
+        
+        # --- اعتبارسنجی قیمت ---
+        # اگر قیمت از 100 میلیارد بیشتر بود، یعنی اشتباه است
+        if current_price and current_price > 100000000000:
+            current_price = None
+        if old_price and old_price > 100000000000:
+            old_price = None
         
         # --- تشخیص ناموجودی بر اساس قیمت ---
         if not current_price or current_price == 0:
