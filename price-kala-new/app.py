@@ -86,50 +86,51 @@ def extract_masterkala(url):
         res = requests.get(url, headers=headers, timeout=15)
         res.raise_for_status()
         html_text = res.text
-        soup = BeautifulSoup(html_text, 'html.parser')
-        page_text = soup.get_text()
-        name_tag = soup.find('h1')
-        name = name_tag.get_text(strip=True) if name_tag else "نامشخص"
-
-        old_price = None
+        
+        # استخراج نام محصول
+        name_match = re.search(r'<h1[^>]*>(.*?)</h1>', html_text, re.DOTALL)
+        name = BeautifulSoup(name_match.group(1), 'html.parser').get_text(strip=True) if name_match else "نامشخص"
+        
         current_price = None
-
-        # 1. استخراج قیمت از x-text (Alpine.js)
-        # قیمت نهایی: x-text="fixPrice(priceInfo.priceAfter)"
+        old_price = None
+        
+        # 1. استخراج قیمت نهایی از x-text (Alpine.js)
         match_after = re.search(r'x-text="fixPrice\(priceInfo\.priceAfter\)"[^>]*>([^<]+)<', html_text)
         if match_after:
             txt = convert_to_english(match_after.group(1))
             digits = re.sub(r'[^\d]', '', txt)
             if digits:
                 current_price = int(digits)
-
-        # قیمت اصلی (خط‌خورده): x-text="fixPrice(priceInfo.price)"
+        
+        # 2. استخراج قیمت اصلی از x-text
         match_price = re.search(r'x-text="fixPrice\(priceInfo\.price\)"[^>]*>([^<]+)<', html_text)
         if match_price:
             txt = convert_to_english(match_price.group(1))
             digits = re.sub(r'[^\d]', '', txt)
             if digits:
                 old_price = int(digits)
-
-        # 2. اگر x-text جواب نداد، از تگ <b> با کلاس text-lg استفاده کن
+        
+        # 3. اگر x-text جواب نداد، از تگ <b> با کلاس text-lg استفاده کن
         if not current_price:
-            price_tag = soup.find('b', class_=lambda x: x and 'text-lg' in x)
-            if price_tag:
-                txt = convert_to_english(price_tag.get_text(strip=True))
+            for match in re.finditer(r'<b[^>]*class="[^"]*text-lg[^"]*"[^>]*>([^<]+)</b>', html_text):
+                txt = convert_to_english(match.group(1))
                 digits = re.sub(r'[^\d]', '', txt)
                 if digits:
                     current_price = int(digits)
-
+                    break
+        
+        # 4. اگر قیمت اصلی پیدا نشد، از div با کلاس line-through استفاده کن
         if not old_price:
-            old_price_div = soup.find('div', class_=lambda x: x and 'line-through' in x)
-            if old_price_div:
-                txt = convert_to_english(old_price_div.get_text(strip=True))
+            match_line = re.search(r'<div[^>]*class="[^"]*line-through[^"]*"[^>]*>([^<]+)</div>', html_text)
+            if match_line:
+                txt = convert_to_english(match_line.group(1))
                 digits = re.sub(r'[^\d]', '', txt)
                 if digits:
                     old_price = int(digits)
-
-        # 3. اگر هنوز قیمت نهایی پیدا نشد، از JSON-LD استفاده کن
+        
+        # 5. اگر هنوز قیمت نهایی پیدا نشد، از JSON-LD استفاده کن
         if not current_price:
+            soup = BeautifulSoup(html_text, 'html.parser')
             for script in soup.find_all('script', type='application/ld+json'):
                 try:
                     data = json.loads(script.string)
@@ -140,10 +141,11 @@ def extract_masterkala(url):
                             break
                 except:
                     pass
-
-        # 4. اگر هنوز قیمت پیدا نشد، از متن صفحه (اعداد کنار تومان)
+        
+        # 6. اگر هنوز قیمت پیدا نشد، از متن صفحه (اعداد کنار تومان)
         if not current_price:
-            page_text_en = convert_to_english(page_text)
+            soup = BeautifulSoup(html_text, 'html.parser')
+            page_text_en = convert_to_english(soup.get_text())
             price_matches = re.findall(r'([\d,]+)\s*تومان', page_text_en)
             if price_matches:
                 numbers = [int(re.sub(r'[^\d]', '', p)) for p in price_matches if re.sub(r'[^\d]', '', p)]
@@ -153,25 +155,25 @@ def extract_masterkala(url):
                     if numbers:
                         numbers.sort()
                         current_price = numbers[0]
-
-        # اعتبارسنجی
+        
+        # اعتبارسنجی قیمت
         if current_price and current_price > 100000000000:
             current_price = None
         if old_price and old_price > 100000000000:
             old_price = None
-
+        
         # تشخیص ناموجودی
         if not current_price or current_price == 0:
             return None, None, name
-
+        
         # اگر قیمت خط‌خورده با قیمت نهایی برابر بود، یعنی تخفیف ندارد
         if old_price and current_price and old_price == current_price:
             old_price = None
-
+        
         # اگر قیمت خط‌خورده وجود نداشت، از قیمت نهایی استفاده کن
         if not old_price and current_price:
             old_price = current_price
-
+        
         return current_price, old_price, name
     except Exception as e:
         print(f"Error in masterkala: {e}")
