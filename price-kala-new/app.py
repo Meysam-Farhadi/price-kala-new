@@ -85,29 +85,50 @@ def extract_masterkala(url):
         headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
         res = requests.get(url, headers=headers, timeout=15)
         res.raise_for_status()
-        soup = BeautifulSoup(res.text, 'html.parser')
+        html_text = res.text
+        soup = BeautifulSoup(html_text, 'html.parser')
         page_text = soup.get_text()
         name_tag = soup.find('h1')
         name = name_tag.get_text(strip=True) if name_tag else "نامشخص"
 
         old_price = None
-        old_price_div = soup.find('div', class_=lambda x: x and 'line-through' in x)
-        if old_price_div:
-            old_text = convert_to_english(old_price_div.get_text(strip=True))
-            old_digits = re.sub(r'[^\d]', '', old_text)
-            if old_digits:
-                old_price = int(old_digits)
-
         current_price = None
-        # روش اول: تگ <b> با کلاس text-lg
-        price_tag = soup.find('b', class_=lambda x: x and 'text-lg' in x)
-        if price_tag:
-            price_text = convert_to_english(price_tag.get_text(strip=True))
-            digits = re.sub(r'[^\d]', '', price_text)
+
+        # 1. استخراج قیمت از x-text (Alpine.js)
+        # قیمت نهایی: x-text="fixPrice(priceInfo.priceAfter)"
+        match_after = re.search(r'x-text="fixPrice\(priceInfo\.priceAfter\)"[^>]*>([^<]+)<', html_text)
+        if match_after:
+            txt = convert_to_english(match_after.group(1))
+            digits = re.sub(r'[^\d]', '', txt)
             if digits:
                 current_price = int(digits)
 
-        # روش دوم: JSON-LD
+        # قیمت اصلی (خط‌خورده): x-text="fixPrice(priceInfo.price)"
+        match_price = re.search(r'x-text="fixPrice\(priceInfo\.price\)"[^>]*>([^<]+)<', html_text)
+        if match_price:
+            txt = convert_to_english(match_price.group(1))
+            digits = re.sub(r'[^\d]', '', txt)
+            if digits:
+                old_price = int(digits)
+
+        # 2. اگر x-text جواب نداد، از تگ <b> با کلاس text-lg استفاده کن
+        if not current_price:
+            price_tag = soup.find('b', class_=lambda x: x and 'text-lg' in x)
+            if price_tag:
+                txt = convert_to_english(price_tag.get_text(strip=True))
+                digits = re.sub(r'[^\d]', '', txt)
+                if digits:
+                    current_price = int(digits)
+
+        if not old_price:
+            old_price_div = soup.find('div', class_=lambda x: x and 'line-through' in x)
+            if old_price_div:
+                txt = convert_to_english(old_price_div.get_text(strip=True))
+                digits = re.sub(r'[^\d]', '', txt)
+                if digits:
+                    old_price = int(digits)
+
+        # 3. اگر هنوز قیمت نهایی پیدا نشد، از JSON-LD استفاده کن
         if not current_price:
             for script in soup.find_all('script', type='application/ld+json'):
                 try:
@@ -120,24 +141,7 @@ def extract_masterkala(url):
                 except:
                     pass
 
-        # روش سوم: جستجوی div/span با کلاس‌های قیمت نهایی
-        if not current_price:
-            for cls in ['text-lg', 'font-bold', 'text-xl', 'price', 'final-price']:
-                price_tag = soup.find('div', class_=re.compile(cls))
-                if price_tag:
-                    price_text = convert_to_english(price_tag.get_text(strip=True))
-                    digits = re.sub(r'[^\d]', '', price_text)
-                    if digits:
-                        current_price = int(digits)
-                        break
-
-        # روش چهارم: متا تگ
-        if not current_price:
-            meta_price = soup.find('meta', property='product:price:amount') or soup.find('meta', attrs={'name': 'product_price'})
-            if meta_price and meta_price.get('content'):
-                current_price = int(re.sub(r'[^\d]', '', convert_to_english(meta_price.get('content'))))
-
-        # روش پنجم: از متن صفحه
+        # 4. اگر هنوز قیمت پیدا نشد، از متن صفحه (اعداد کنار تومان)
         if not current_price:
             page_text_en = convert_to_english(page_text)
             price_matches = re.findall(r'([\d,]+)\s*تومان', page_text_en)
@@ -150,16 +154,21 @@ def extract_masterkala(url):
                         numbers.sort()
                         current_price = numbers[0]
 
+        # اعتبارسنجی
         if current_price and current_price > 100000000000:
             current_price = None
         if old_price and old_price > 100000000000:
             old_price = None
 
+        # تشخیص ناموجودی
         if not current_price or current_price == 0:
             return None, None, name
 
+        # اگر قیمت خط‌خورده با قیمت نهایی برابر بود، یعنی تخفیف ندارد
         if old_price and current_price and old_price == current_price:
             old_price = None
+
+        # اگر قیمت خط‌خورده وجود نداشت، از قیمت نهایی استفاده کن
         if not old_price and current_price:
             old_price = current_price
 
